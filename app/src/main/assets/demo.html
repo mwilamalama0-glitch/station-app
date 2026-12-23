@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Powertools demo</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#111;color:#fff;font-family:Arial,Helvetica,sans-serif;font-size:15px;padding-bottom:70px}
+.top{background:#000;border-bottom:3px solid #f5c400;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+.top b{color:#f5c400;font-size:18px}
+.demo{background:#f5c400;color:#000;font-size:12px;text-align:center;padding:5px 8px;font-weight:bold}
+.wrap{padding:14px;max-width:520px;margin:0 auto}
+.card{background:#1d1d1d;border:1px solid #333;border-radius:14px;padding:14px;margin-bottom:12px}
+h2{margin:0 0 10px;color:#f5c400;font-size:18px}
+label{display:block;font-size:12px;color:#aaa;margin:10px 0 4px}
+select,input{width:100%;padding:12px;border-radius:10px;border:1px solid #555;background:#000;color:#fff;font-size:16px}
+button{padding:13px;border:0;border-radius:10px;background:#f5c400;color:#000;font-weight:bold;font-size:16px;width:100%;margin-top:12px}
+button.g{background:#333;color:#fff}
+.trip{display:flex;justify-content:space-between;align-items:center;padding:12px;border:1px solid #444;border-radius:12px;margin-bottom:8px;cursor:pointer}
+.trip small{color:#aaa;display:block}
+.pr{color:#f5c400;font-weight:bold;font-size:18px}
+.seats{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:8px}
+.s{padding:10px 0;text-align:center;border-radius:8px;background:#2b2b2b;border:1px solid #555;font-size:13px}
+.s.sold{background:#7a1f1f;color:#ccc;border-color:#7a1f1f}
+.s.pick{background:#f5c400;color:#000;font-weight:bold}
+.s.held{background:#555}
+.s.gap{visibility:hidden}
+.leg{font-size:12px;color:#aaa;margin-top:6px}
+.tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:#000;border-top:2px solid #f5c400}
+.tabs div{flex:1;text-align:center;padding:14px 4px;color:#aaa;font-size:13px}
+.tabs div.on{color:#f5c400;font-weight:bold}
+.tk{background:#fff;color:#000;border-radius:14px;padding:16px;text-align:center}
+.tk h3{margin:0 0 4px}
+.tk canvas{margin:10px auto;display:block}
+.row{display:flex;justify-content:space-between;border-bottom:1px dashed #bbb;padding:6px 0;font-size:14px;text-align:left}
+.f{text-align:center;color:#777;font-size:11px;margin:16px 0}
+table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-bottom:1px solid #333;padding:7px 4px;text-align:left}th{color:#f5c400}
+.pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;background:#333}
+.k{display:flex;gap:10px;font-size:12px;color:#aaa;margin:8px 0;flex-wrap:wrap}
+.k i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:middle;margin-right:4px}
+</style></head><body>
+<div class="top"><b>POWERTOOLS</b><span class="pill" id="who">Passenger</span></div>
+<div class="demo">DEMO MODE: sample routes, fares and bookings. Nothing here is real.</div>
+<div class="wrap" id="v"></div>
+<div class="tabs"><div id="t1" class="on" onclick="tab(1)">Book a ticket</div><div id="t2" onclick="tab(2)">Seat plan</div><div id="t3" onclick="tab(3)">Manifest</div><div id="t4" onclick="tab(4)">Go live</div></div>
+<script>
+var ROUTES={
+ "Lusaka to Mfuwe":[["Lusaka",0],["Chongwe",60],["Luangwa Bridge",150],["Petauke",300],["Katete",400],["Chipata",470],["Mfuwe",525]],
+ "Lusaka to Chipata":[["Lusaka",0],["Chongwe",60],["Luangwa Bridge",150],["Petauke",300],["Katete",400],["Chipata",470]],
+ "Lusaka to Mpulungu":[["Lusaka",0],["Kabwe",150],["Kapiri Mposhi",200],["Mkushi",250],["Serenje",330],["Mpika",450],["Kasama",560],["Mpulungu",620]],
+ "Lusaka to Nakonde":[["Lusaka",0],["Kabwe",150],["Kapiri Mposhi",200],["Mkushi",250],["Serenje",330],["Mpika",450],["Chinsali",520],["Isoka",580],["Nakonde",620]]
+};
+var TIMES=["06:00","09:30","14:00","20:00"];
+var PLATES=["ABE 1234ZM","ADF 8820ZM","AIB 9871ZM","BAC 4410ZM"];
+var NAMES=["Mulenga","Banda","Phiri","Chanda","Mwansa","Zulu","Tembo","Mumba"];
+var st={tab:1,step:0,route:"Lusaka to Chipata",from:"Lusaka",to:"Chipata",day:today(),trip:null,seat:null,sold:{},ticket:null,tr:0};
+function today(){var d=new Date();return d.toISOString().slice(0,10)}
+function seatList(){var a=[];for(var r=1;r<=12;r++){["A","B","","C","D"].forEach(function(c){a.push(c?r+c:null)})}return a}
+function soldFor(k){if(st.sold[k])return st.sold[k];var o={},h=0;for(var i=0;i<k.length;i++)h=(h*31+k.charCodeAt(i))%9973;var all=seatList().filter(Boolean);for(var j=0;j<all.length;j++){h=(h*131+17)%9973;if(h%100<(25+(k.length%4)*8))o[all[j]]={n:NAMES[h%8]+" (sample)",p:"0977 000 "+String(100+h%900)}}st.sold[k]=o;return o}
+function fare(){var s=ROUTES[st.route],a=0,b=0;s.forEach(function(x,i){if(x[0]==st.from)a=x[1];if(x[0]==st.to)b=x[1]});return Math.abs(b-a)}
+function tab(n){st.tab=n;st.step=0;["t1","t2","t3","t4"].forEach(function(id,i){document.getElementById(id).className=(i+1==n)?"on":""});document.getElementById("who").textContent=n==1?"Passenger":"Staff";draw()}
+function opt(arr,sel){return arr.map(function(x){return '<option'+(x==sel?' selected':'')+'>'+x+'</option>'}).join("")}
+function stops(){return ROUTES[st.route].map(function(x){return x[0]})}
+function tripKey(t){return st.route+"|"+st.day+"|"+t}
+function draw(){var v=document.getElementById("v"),h="";
+ if(st.tab==1){
+  if(st.step==0){
+   h+='<div class="card"><h2>Where are you travelling?</h2><label>Route</label><select onchange="setRoute(this.value)">'+opt(Object.keys(ROUTES),st.route)+'</select>';
+   h+='<label>Get on at</label><select onchange="st.from=this.value;draw()">'+opt(stops().slice(0,-1),st.from)+'</select>';
+   h+='<label>Get off at</label><select onchange="st.to=this.value;draw()">'+opt(stops().slice(1),st.to)+'</select>';
+   h+='<label>Date</label><input type="date" value="'+st.day+'" onchange="st.day=this.value">';
+   h+='<div class="leg">Fare for this part of the journey: <span class="pr">K'+fare()+'</span> per seat (sample fare)</div>';
+   h+='<button onclick="st.step=1;draw()">Find buses</button></div>';
+  } else if(st.step==1){
+   h+='<div class="card"><h2>'+st.from+' to '+st.to+'</h2><div class="leg">'+st.day+' &middot; K'+fare()+' per seat</div><br>';
+   TIMES.forEach(function(t,i){var left=48-Object.keys(soldFor(tripKey(t))).length;h+='<div class="trip" onclick="st.trip=\''+t+'\';st.seat=null;st.step=2;draw()"><div><b>'+t+'</b><small>'+PLATES[i]+' &middot; 48 seats</small></div><div style="text-align:right"><span class="pr">K'+fare()+'</span><small>'+left+' seats left</small></div></div>'});
+   h+='<button class="g" onclick="st.step=0;draw()">Back</button></div>';
+  } else if(st.step==2){
+   h+='<div class="card"><h2>Choose your seat</h2><div class="leg">'+st.from+' to '+st.to+' &middot; '+st.trip+'</div>'+seatMap(true)+'<button onclick="if(!st.seat){alert(\'Please tap a seat first\');return}st.step=3;draw()">Continue with seat '+(st.seat||'...')+'</button><button class="g" onclick="st.step=1;draw()">Back</button></div>';
+  } else if(st.step==3){
+   h+='<div class="card"><h2>Passenger details</h2><label>Full name</label><input id="pn" placeholder="Name"><label>Phone number</label><input id="pp" placeholder="09xx xxx xxx" inputmode="tel"><label>How will you pay?</label><select id="pm"><option>Mobile money (Tingg)</option><option>Pay at the station</option><option>Cash</option></select>';
+   h+='<div class="leg">Total: <span class="pr">K'+fare()+'</span></div><button onclick="pay()">Pay and get ticket</button><button class="g" onclick="st.step=2;draw()">Back</button></div>';
+  } else if(st.step==4){h+=ticketHtml()}
+ }
+ if(st.tab==2){
+  h+='<div class="card"><h2>Seat plan</h2><label>Route</label><select onchange="setRoute(this.value);draw()">'+opt(Object.keys(ROUTES),st.route)+'</select><label>Bus departure</label><select onchange="st.trip=this.value;draw()">'+opt(TIMES,st.trip||TIMES[0])+'</select>';
+  st.trip=st.trip||TIMES[0];
+  var so=soldFor(tripKey(st.trip));h+='<div class="k"><span><i style="background:#2b2b2b;border:1px solid #555"></i>Free</span><span><i style="background:#7a1f1f"></i>Sold</span><span><i style="background:#f5c400"></i>Selected</span></div>'+seatMap(false);
+  h+='<div class="leg">'+Object.keys(so).length+' sold &middot; '+(48-Object.keys(so).length)+' free</div>';
+  if(st.seat)h+='<button onclick="sellCounter()">Sell seat '+st.seat+' at the counter (K'+fare()+')</button>';
+  h+='</div>';
+ }
+ if(st.tab==3){
+  st.trip=st.trip||TIMES[0];var so=soldFor(tripKey(st.trip)),ks=Object.keys(so);
+  h+='<div class="card"><h2>Manifest</h2><label>Route</label><select onchange="setRoute(this.value);draw()">'+opt(Object.keys(ROUTES),st.route)+'</select><label>Bus departure</label><select onchange="st.trip=this.value;draw()">'+opt(TIMES,st.trip)+'</select><br><table><tr><th>Seat</th><th>Passenger</th><th>Phone</th></tr>';
+  ks.sort(function(a,b){return parseInt(a)-parseInt(b)||a.localeCompare(b)}).forEach(function(k){h+='<tr><td>'+k+'</td><td>'+so[k].n+'</td><td>'+so[k].p+'</td></tr>'});
+  h+='</table></div>';
+ }
+ if(st.tab==4){
+  h+='<div class="card"><h2>Connect to your live system</h2><div class="leg" style="font-size:14px;color:#ddd;line-height:1.5">This demo works without internet and does not use your real data. When your Powertools Station system is online, press the button and type its web address. The app will then open your real bookings, trips and seat plans, the same as the website.</div><button onclick="goLive()">Enter server address</button></div>';
+ }
+ h+='<div class="f">Powered by Valinor</div>';v.innerHTML=h;if(st.tab==1&&st.step==4)drawQR(st.ticket.code)}
+function setRoute(r){st.route=r;var s=stops();st.from=s[0];st.to=s[s.length-1]; if(st.tab==1)draw()}
+function seatMap(pick){var so=soldFor(tripKey(st.trip||TIMES[0])),h='<div class="seats">';seatList().forEach(function(x){if(!x){h+='<div class="s gap">.</div>';return}var c="s";if(so[x])c+=" sold";else if(st.seat==x)c+=" pick";h+='<div class="'+c+'" '+(so[x]?'':'onclick="st.seat=\''+x+'\';draw()"')+'>'+x+'</div>'});return h+'</div>'}
+function pay(){var n=document.getElementById("pn").value.trim(),p=document.getElementById("pp").value.trim();if(!n||!p){alert("Please type the name and phone number");return}
+ var code="PT"+Math.floor(100000+Math.random()*899999);var k=tripKey(st.trip);soldFor(k)[st.seat]={n:n,p:p};st.ticket={code:code,n:n,p:p,seat:st.seat,from:st.from,to:st.to,t:st.trip,d:st.day,f:fare(),route:st.route,bus:PLATES[TIMES.indexOf(st.trip)],m:document.getElementById("pm").value};st.step=4;draw()}
+function ticketHtml(){var t=st.ticket,h='<div class="tk"><h3>DEMO TICKET</h3><div style="font-size:12px;color:#555">Powertools Logistics</div><canvas id="qr" width="170" height="170"></canvas><b style="font-size:20px">'+t.code+'</b>';
+ [["Passenger",t.n],["Route",t.from+" to "+t.to],["Date",t.d+" "+t.t],["Bus",t.bus],["Seat",t.seat],["Paid by",t.m],["Fare","K"+t.f]].forEach(function(r){h+='<div class="row"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>'});
+ h+='<div style="font-size:11px;color:#777;margin-top:8px">The code shown is a demo pattern and cannot be scanned.</div></div><button onclick="st.step=0;st.seat=null;draw()">Book another ticket</button>';return h}
+function drawQR(code){var c=document.getElementById("qr");if(!c)return;var x=c.getContext("2d"),n=25,s=c.width/n,h=7;for(var i=0;i<code.length;i++)h=(h*33+code.charCodeAt(i))%1000003;x.fillStyle="#fff";x.fillRect(0,0,170,170);x.fillStyle="#000";
+ function f(ox,oy){x.fillRect(ox*s,oy*s,7*s,7*s);x.fillStyle="#fff";x.fillRect((ox+1)*s,(oy+1)*s,5*s,5*s);x.fillStyle="#000";x.fillRect((ox+2)*s,(oy+2)*s,3*s,3*s)}
+ for(var a=0;a<n;a++)for(var b=0;b<n;b++){if((a<8&&b<8)||(a>16&&b<8)||(a<8&&b>16))continue;h=(h*1103515245+12345)%2147483647;if(h%3==0)x.fillRect(a*s,b*s,s,s)}
+ f(0,0);f(18,0);f(0,18)}
+function sellCounter(){var n=prompt("Passenger name");if(!n)return;soldFor(tripKey(st.trip))[st.seat]={n:n,p:"counter sale"};st.seat=null;draw()}
+function goLive(){if(window.PT&&PT.connect)PT.connect();else alert("Open this in the Powertools app to connect.")}
+draw();
+</script></body></html>

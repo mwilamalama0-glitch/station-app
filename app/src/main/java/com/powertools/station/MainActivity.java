@@ -39,6 +39,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String PREFS = "station_app";
     private static final String KEY_SERVER = "server";
     private static final int REQ_PERMS = 41;
+    private static final String DEMO = "file:///android_asset/demo.html";
 
     private WebView web;
     private ProgressBar bar;
@@ -73,6 +74,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
+                if ("file".equals(u.getScheme())) return false; // built-in demo pages
                 String scheme = u.getScheme() == null ? "" : u.getScheme();
                 String host = u.getHost() == null ? "" : u.getHost();
                 Uri base = Uri.parse(server());
@@ -141,8 +143,15 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        web.addJavascriptInterface(new Object() {
+            @android.webkit.JavascriptInterface
+            public void connect() {
+                runOnUiThread(() -> askServer(false));
+            }
+        }, "PT");
+
         if (server().isEmpty()) {
-            askServer(true);
+            web.loadUrl(DEMO);
         } else if (savedInstanceState == null) {
             web.loadUrl(server());
         } else {
@@ -165,7 +174,7 @@ public class MainActivity extends AppCompatActivity {
         input.setText(server());
         input.setSelection(input.getText().length());
         AlertDialog.Builder b = new AlertDialog.Builder(this)
-                .setTitle(first ? "Welcome. Enter the Powertools address" : "Change server address")
+                .setTitle(first ? "Enter the Powertools address" : "Connect to your live system")
                 .setMessage("Type the web address of the Powertools station system, for example the address you use in the phone browser.")
                 .setView(input)
                 .setCancelable(!first)
@@ -187,6 +196,7 @@ public class MainActivity extends AppCompatActivity {
         menu.add(0, 1, 0, "Reload");
         menu.add(0, 2, 1, "Home");
         menu.add(0, 3, 2, "Change server address");
+        menu.add(0, 4, 3, "Demo");
         return true;
     }
 
@@ -194,7 +204,8 @@ public class MainActivity extends AppCompatActivity {
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         switch (item.getItemId()) {
             case 1: web.reload(); return true;
-            case 2: web.loadUrl(server()); return true;
+            case 2: web.loadUrl(server().isEmpty() ? DEMO : server()); return true;
+            case 4: web.loadUrl(DEMO); return true;
             case 3: askServer(false); return true;
             default: return super.onOptionsItemSelected(item);
         }
