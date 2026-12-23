@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block content %}<h1>Bus tracking</h1>
+<p class="muted">Passengers with a paid ticket see where their bus is on a map. Positions come from the GPS tracker already fitted in each bus. The driver's phone is only a backup.</p>
+<div class="card"><div class="card-h"><h2>1. Buses and their trackers</h2></div><div class="card-b" style="overflow-x:auto"><table><thead><tr><th>Bus</th><th>Last position</th><th>Tracker company link (optional)</th><th></th></tr></thead><tbody>
+{% for b in buses %}<tr><form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="bus" value="{{ b.id }}"><td><b>{{ b.reg }}</b></td>
+<td>{% if b.at %}{% set a = age(b.at) %}{{ b.at }}<br><span class="small {{ 'muted' if a is not none and a < 900 else '' }}">{{ 'live' if a is not none and a < 900 else 'old' }} ({{ b.src }}) <a href="https://www.google.com/maps?q={{ b.lat }},{{ b.lng }}" target="_blank" rel="noopener">map</a></span>{% else %}<span class="muted">nothing received yet</span>{% endif %}</td>
+<td><input name="tracker_url" value="{{ b.tracker_url or '' }}" placeholder="https://... the share link from the tracker company" style="width:100%"></td>
+<td><button class="btn sm" name="act" value="busurl">Save</button></td></form></tr>{% endfor %}</tbody></table>
+<p class="small muted">The link is shown to passengers as "Open the tracker company's live map" if the bus has not reported to this system yet.</p></div></div>
+<div class="card"><div class="card-h"><h2>2. Connect the trackers to this system</h2></div><div class="card-b">
+<p>Ask the tracker company to send each bus position here, or to give you their "push" or "webhook" setting. Use these details:</p>
+<table><tr><td>Address</td><td><code>{{ request.url_root }}api/v1/gps</code></td></tr><tr><td>Method</td><td>POST, JSON</td></tr><tr><td>Header</td><td><code>Authorization: Bearer {{ tok }}</code></td></tr>
+<tr><td>Body</td><td><code>{"reg":"BAL 1234","lat":-15.4167,"lng":28.2833,"speed":62,"heading":90}</code></td></tr></table>
+<p class="small muted">The registration must match the bus registration in this system (spaces do not matter). Many buses in one message: <code>{"positions":[{...},{...}]}</code>. Keep the key private.</p></div></div>
+{% if session.role in ('admin','operations','cashier') %}<div class="card"><div class="card-h"><h2>3. Backup: use the driver's phone for one trip</h2></div><div class="card-b" style="overflow-x:auto"><table><thead><tr><th>Trip</th><th>Bus</th><th>Phone tracking</th><th></th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.origin }} to {{ r.dest }}<br><span class="small muted">{{ r.dep_at }}</span></td><td>{{ r.reg }}</td>
+<td>{% if r.token and r.active %}<span class="small">On. Driver link:</span><br><input readonly value="{{ request.url_root }}drive/{{ r.token }}" style="width:100%" onclick="this.select()"><a class="small" href="https://wa.me/?text={{ (request.url_root ~ 'drive/' ~ r.token)|urlencode }}" target="_blank" rel="noopener">Send by WhatsApp</a>{% else %}<span class="muted">Off</span>{% endif %}</td>
+<td><form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="trip" value="{{ r.id }}">{% if r.token and r.active %}<button class="btn sm ghost" name="act" value="stop">Stop</button> <button class="btn sm ghost" name="act" value="newlink">New link</button>{% else %}<button class="btn sm" name="act" value="start">Turn on</button>{% endif %}</form></td></tr>
+{% else %}<tr><td colspan="4" class="muted">No upcoming trips.</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}{% endblock %}

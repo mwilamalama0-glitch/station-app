@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% block content %}<h1>Where is my bus?</h1>
+<p class="muted">{{ d.route }} &middot; {{ d.reg }} &middot; leaves {{ d.dep }}{% if d.pickup %}<br>Your pick-up: <b>{{ d.pickup }}</b>{% endif %}</p>
+<div class="card"><div class="card-b" id="box">
+<div id="msg" class="small"></div><div id="map" style="height:340px;border-radius:10px;margin:10px 0;background:#eee"></div>
+<div class="row"><button class="btn gold" id="me" type="button">How far is the bus from me?</button><a class="btn ghost" id="gm" href="#" target="_blank" rel="noopener" style="display:none">Open in Google Maps</a>{% if d.ext %}<a class="btn ghost" href="{{ d.ext }}" target="_blank" rel="noopener">Open the tracker company's live map</a>{% endif %}<a class="btn ghost" href="{{ url_for('ticket', ref=b.ref) }}">Back to ticket</a></div>
+<div id="dist" class="small" style="margin-top:8px"></div><p class="small muted">Only the bus position is shown. Your own location is used on your phone to work out the distance and is not sent to us.</p></div></div>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+var D={{ d|tojson }},map=null,mk=null,ln=null,pin=null,pos=null,me=null;
+function ago(s){if(s==null)return"";if(s<90)return"just now";if(s<3600)return Math.round(s/60)+" minutes ago";return Math.round(s/3600)+" hours ago"}
+function km(a,b,c,d){var R=6371,r=Math.PI/180,x=(c-a)*r,y=(d-b)*r,h=Math.sin(x/2)*Math.sin(x/2)+Math.cos(a*r)*Math.cos(c*r)*Math.sin(y/2)*Math.sin(y/2);return 2*R*Math.asin(Math.sqrt(h))}
+function draw(){var m=document.getElementById("msg");
+ if(!D.window){m.textContent="Tracking opens 6 hours before the bus leaves.";document.getElementById("map").style.display="none";return}
+ if(!D.has){m.textContent="The bus position is not available yet. It will show here once the bus starts moving.";document.getElementById("map").style.display="none";return}
+ m.innerHTML=(D.live?"<b style=\"color:#1a7f37\">Live</b> &middot; updated ":"<b style=\"color:#b45309\">Last known position</b> &middot; ")+ago(D.age)+(D.speed!=null?" &middot; "+Math.round(D.speed)+" km/h":"");
+ document.getElementById("map").style.display="block";pos=[D.lat,D.lng];
+ if(!map){map=L.map("map");L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"&copy; OpenStreetMap"}).addTo(map);map.setView(pos,11);
+  mk=L.marker(pos,{icon:L.divIcon({className:"bm-wrap",html:"<span class=\\"bm\\"><i></i><b></b></span>",iconSize:[34,34],iconAnchor:[17,17]})}).addTo(map).bindTooltip("Bus "+D.reg,{permanent:true,direction:"top"});
+  if(D.pickup_pos){pin=L.marker([D.pickup_pos.lat,D.pickup_pos.lng]).addTo(map).bindTooltip("Your pick-up: "+D.pickup_pos.name)}}
+ else{mk.setLatLng(pos);map.panTo(pos)}
+ if(ln){map.removeLayer(ln)}if(D.trail&&D.trail.length>1){ln=L.polyline(D.trail,{color:"#ffc20e",weight:4}).addTo(map)}
+ var g=document.getElementById("gm");g.href="https://www.google.com/maps?q="+D.lat+","+D.lng;g.style.display="inline-block";dist()}
+function dist(){if(!me||!pos)return;var k=km(me[0],me[1],pos[0],pos[1]),sp=(D.speed&&D.speed>20)?D.speed:60,mins=Math.round(k/sp*60);
+ document.getElementById("dist").textContent="The bus is about "+k.toFixed(1)+" km from you, roughly "+(mins<60?mins+" minutes":Math.floor(mins/60)+" h "+(mins%60)+" min")+" at the current speed (straight line, an estimate)."}
+document.getElementById("me").onclick=function(){if(!navigator.geolocation||!window.isSecureContext){document.getElementById("dist").textContent="Your phone cannot share its location on this page.";return}
+ navigator.geolocation.getCurrentPosition(function(p){me=[p.coords.latitude,p.coords.longitude];dist()},function(){document.getElementById("dist").textContent="Allow location on your phone to see the distance."})};
+draw();setInterval(function(){fetch({{ url_for('track_json', ref=b.ref)|tojson }}).then(function(r){return r.json()}).then(function(j){D=j;draw()}).catch(function(){})},15000);
+</script>{% endblock %}

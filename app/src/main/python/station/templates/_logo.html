@@ -1,0 +1,15 @@
+{% macro emblem(cls='') -%}
+<svg class="emb {{ cls }}" viewBox="0 0 120 120" role="img" aria-label="Logo" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="egd{{ cls }}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd23f"/><stop offset="1" stop-color="#f5a800"/></linearGradient></defs>
+<circle cx="60" cy="60" r="57" fill="#0c0c0c" stroke="url(#egd{{ cls }})" stroke-width="4"/>
+<circle cx="60" cy="60" r="50" fill="none" stroke="#f5b800" stroke-opacity=".18" stroke-width="1"/>
+<g class="emb-ring" style="transform-origin:60px 60px">
+<path d="M60 12 A48 48 0 0 1 108 60" fill="none" stroke="url(#egd{{ cls }})" stroke-width="6" stroke-linecap="round"/><path d="M98 56 L118 56 L108 72 Z" fill="#f5b800"/>
+<path d="M60 108 A48 48 0 0 1 12 60" fill="none" stroke="url(#egd{{ cls }})" stroke-width="6" stroke-linecap="round"/><path d="M22 64 L2 64 L12 48 Z" fill="#f5b800"/>
+</g>
+<rect x="30" y="42" width="60" height="34" rx="8" fill="url(#egd{{ cls }})"/>
+<rect x="36" y="48" width="11" height="11" rx="2" fill="#0c0c0c"/><rect x="50" y="48" width="11" height="11" rx="2" fill="#0c0c0c"/><rect x="64" y="48" width="11" height="11" rx="2" fill="#0c0c0c"/><rect x="78" y="48" width="8" height="18" rx="2" fill="#0c0c0c"/>
+<rect x="30" y="63" width="46" height="4" fill="#0c0c0c" opacity=".85"/>
+<circle cx="46" cy="78" r="7" fill="#0c0c0c" stroke="#f5b800" stroke-width="3"/><circle cx="74" cy="78" r="7" fill="#0c0c0c" stroke="#f5b800" stroke-width="3"/>
+</svg>
+{%- endmacro %}

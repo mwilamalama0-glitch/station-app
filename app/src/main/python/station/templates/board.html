@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block content %}<h1>Boarding check</h1>
+<div class="card"><div class="card-b"><form method="get" class="row"><div class="f"><label>Trip being boarded</label><select name="trip" onchange="this.form.submit()"><option value="">Any trip</option>{% for t in trips %}<option value="{{ t.id }}" {{ 'selected' if t.id==tid }}>{{ dmy(t.dep_at) }} {{ t.origin }}-{{ t.dest }} ({{ t.reg }})</option>{% endfor %}</select></div></form>
+{% if cnt %}<p><b>{{ cnt.b or 0 }}</b> boarded of <b>{{ cnt.s or 0 }}</b> sold &middot; <a href="{{ url_for('manifest', tid=tid) }}">manifest</a></p>{% endif %}</div></div>
+{% if res %}<div class="scan {{ res[0] }}">{{ res[1] }}</div>{% endif %}
+<div class="card"><div class="card-b"><form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="trip" value="{{ tid or '' }}"><div class="f"><label>Scan QR or type ticket code (a USB / phone scanner types into this box)</label><input name="code" id="code" autofocus autocomplete="off" style="width:100%;font-size:22px;text-transform:uppercase"></div><button class="btn big">Check ticket</button></form></div></div>{% endblock %}

@@ -1,0 +1,1 @@
+Montserrat and Poppins are free fonts under the SIL Open Font License 1.1 (https://openfontlicense.org). They may be used and shipped with this system. The same files are kept in static/fonts for web pages and fonts/ for the PDF tickets and banners.

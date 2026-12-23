@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block content %}<h1>Edit bus</h1><div class="card"><div class="card-b"><form method="post" class="row"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<div class="f"><label>Registration</label><input name="reg" value="{{ b.reg }}" required></div><div class="f"><label>Name</label><input name="name" value="{{ b.name or '' }}"></div>
+<div class="f"><label>Rows</label><input name="rows" type="number" min="1" max="30" value="{{ b.rows }}"></div><div class="f"><label>Seats per row</label><input name="cols" type="number" min="2" max="6" value="{{ b.cols }}"></div>
+<div class="f"><label>Aisle after seat no.</label><input name="aisle_after" type="number" min="1" max="5" value="{{ b.aisle_after }}"></div><div class="f"><label>Total seats (capacity)</label><input name="capacity" type="number" min="2" max="180" value="{{ b.capacity or '' }}" placeholder="rows x seats"></div>
+<div class="f"><button class="btn">Save bus</button> <a class="btn ghost" href="{{ url_for('setup') }}#buses">Cancel</a></div></form>
+<p class="small muted">Seats already sold on coming trips cannot be removed by changing the layout. Passengers on past trips are not affected.</p></div></div>{% endblock %}

@@ -1,0 +1,26 @@
+{% macro card(k, t, b, stamp=True) %}
+<article class="tkt {{ 'void' if k.status not in ('valid','boarded') }}">
+  <div class="tkt-head"><span class="tkt-brand">&#9733; {{ cfg('company')|upper }}{% if cfg('motto') %}<small class="motto">{{ cfg('motto') }}</small>{% endif %}</span><span class="tkt-kind">BUS TICKET</span></div>
+  <div class="tkt-route"><span>{{ t.origin }}</span><i>&#10132;</i><span>{{ t.dest }}</span></div>
+  <div class="tkt-body">
+    <div class="tkt-main">
+      <div class="tkt-grid">
+        <div class="wide"><label>Passenger</label><b>{{ k.pax_name or 'Passenger' }}</b></div>
+        <div><label>Date</label><b>{{ dep_date(t.dep_at) }}</b></div>
+        <div><label>Departs</label><b>{{ t.dep_at[11:16] }}</b></div>
+        <div><label>Bus</label><b>{{ t.reg }}</b></div>
+        <div><label>Fare</label><b>{{ money(k.fare) }}</b></div>
+        {% if b.pickup %}<div class="wide"><label>Pick-up point</label><b>{{ b.pickup }}{% if b.pickup_time %} &middot; {{ b.pickup_time }}{% endif %}</b>{% if b.pickup.startswith("Along the road") %}<div class="small muted">Be ready 15 minutes early and keep your phone on. The driver may call you.</div>{% endif %}</div>{% endif %}
+        {% if b.drop_name %}<div class="wide"><label>Get off at</label><b>{{ b.drop_name }}</b></div>{% endif %}
+      </div>
+      <div class="tkt-seat"><label>SEAT</label><b>{{ k.seat|seatname }}</b></div>
+    </div>
+    <div class="tkt-stub">
+      <div class="tkt-qr">{{ qr(k.code)|safe }}</div>
+      <div class="tkt-code">{{ k.code }}</div>
+      <span class="tag {{ 'ok' if k.status in ('valid','boarded') else 'bad' }}">{{ {'valid':'VALID','boarded':'BOARDED','refunded':'REFUNDED','cancelled':'CANCELLED'}.get(k.status, k.status|upper) }}</span>
+    </div>
+  </div>
+  <div class="tkt-foot"><span>Booking {{ b.ref }}</span><span>Arrive 30 min before departure &middot; show the QR at the bus door</span></div>
+</article>
+{% endmacro %}

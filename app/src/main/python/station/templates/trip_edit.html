@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block content %}<h1>Edit trip</h1><div class="card"><div class="card-h"><b>{{ t.origin }} &rarr; {{ t.dest }}</b><span class="tag">{{ t.status }}</span></div><div class="card-b"><form method="post" class="row"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+{% set locked = t.status in ('departed','cancelled') %}
+<div class="f"><label>Bus</label><select name="bus_id" {{ 'disabled' if locked }}>{% for b in buses %}<option value="{{ b.id }}" {{ 'selected' if b.id==t.bus_id }}>{{ b.reg }}{% if b.name %} {{ b.name }}{% endif %}</option>{% endfor %}</select>{% if locked %}<input type="hidden" name="bus_id" value="{{ t.bus_id }}">{% endif %}</div>
+<div class="f"><label>Date</label><input type="date" name="date" value="{{ t.dep_at[:10] }}" required {{ 'readonly' if locked }}></div><div class="f"><label>Time</label><input type="time" name="time" value="{{ t.dep_at[11:16] }}" required {{ 'readonly' if locked }}></div>
+<div class="f"><label>Fare (K)</label><input name="fare" type="number" step="0.01" min="1" value="{{ t.fare }}"></div>
+<div class="f"><label><input type="checkbox" name="online" value="1" {{ 'checked' if t.online }}> Sell online</label></div>
+{% if sold and not locked %}<div class="f"><label><input type="checkbox" name="notify" value="1" checked> SMS the {{ sold }} passenger(s) if the date, time or bus changes</label></div>{% endif %}
+<div class="f"><button class="btn">Save trip</button> <a class="btn ghost" href="{{ url_for('trips') }}">Cancel</a></div></form>
+<p class="small muted">A new fare applies to tickets sold from now on; tickets already sold keep the fare they were sold at.{% if locked %} A departed or cancelled trip can only change fare and online sales.{% endif %}</p></div></div>{% endblock %}

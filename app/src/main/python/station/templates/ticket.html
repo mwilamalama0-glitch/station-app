@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% from "_ticket_card.html" import card with context %}{% block content %}
+<div class="no-print tkt-hero"><div><h1>{{ 'You are booked!' if live else 'Your booking' }}</h1><p class="muted">{{ t.origin }} to {{ t.dest }} &middot; {{ dep_date(t.dep_at) }} at {{ t.dep_at[11:16] }} &middot; booking <b>{{ b.ref }}</b></p></div></div>
+{% if request.args.get('paid') %}<div id="paidok" class="paidok"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l8 8 15-17"/></svg><div><b>Payment received</b><span>Your seats are confirmed. Your ticket is below.</span></div><div class="conf" aria-hidden="true">{% for i in range(22) %}<s style="--i:{{ i }}"></s>{% endfor %}</div></div>{% endif %}
+{% if demo %}<div class="flash err"><b>DEMO TICKET.</b> No real payment was made. This is a test booking.</div>{% endif %}
+<div class="no-print tkt-actions">
+  <a class="btn gold" href="{{ url_for('ticket_pdf', ref=b.ref) }}">&#11015; Save ticket (PDF)</a>
+  <button class="btn dark" onclick="print()">&#128424; Print</button>
+  <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text={{ ('Bus ticket ' ~ t.origin ~ ' to ' ~ t.dest ~ ', ' ~ dep_date(t.dep_at) ~ ' ' ~ t.dep_at[11:16] ~ ': ' ~ cfg('public_url').rstrip('/') ~ '/t/' ~ b.ref)|urlencode }}">Share on WhatsApp</a>
+  <a class="btn ghost" href="{{ url_for('ticket_ics', ref=b.ref) }}">Add to calendar</a>
+  <a class="btn gold" href="{{ url_for('track', ref=b.ref) }}">&#128205; Track my bus</a>
+</div>
+{% if others %}<p class="no-print"><b>Connecting journey:</b> you travel on two buses. Your second ticket is below.</p>{% endif %}
+{% for k in tks %}{{ card(k, t, b) }}{% endfor %}
+{% for ob, ot, otks in others %}{% for k in otks %}{{ card(k, ot, ob) }}{% endfor %}{% endfor %}
+<div class="no-print tkt-tips"><b>Tips</b><ul><li>Press <b>Save ticket (PDF)</b> and keep it in your phone. It works without internet at the station.</li><li>Take a screenshot as a backup. Turn your screen brightness up when showing the QR code.</li><li>Lost the ticket? Use <a href="{{ url_for('find') }}">Find my ticket</a> with your booking number and phone number.</li></ul></div>
+{% endblock %}
+{% block scripts %}{% if request.args.get('paid') %}<script>setTimeout(function(){var e=document.getElementById("paidok");if(e)e.classList.add("done")},7000);try{history.replaceState(null,"",location.pathname)}catch(x){}</script>{% endif %}{% endblock %}

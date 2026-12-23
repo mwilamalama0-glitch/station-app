@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block content %}<div class="no-print"><button class="btn dark" onclick="print()">Print poster</button> <a class="btn ghost" href="{{ url_for('qr_codes') }}">Back</a></div>
+<div style="text-align:center;border:6px solid #111;border-radius:18px;padding:30px;margin-top:14px;background:#fff"><div style="background:#111;color:#f5b800;padding:14px;border-radius:10px;font-size:30px;font-weight:800;letter-spacing:.05em">{{ cfg('company')|upper }}</div>
+<h1 style="font-size:40px;margin:22px 0 4px">Scan to book your ticket</h1><p style="font-size:20px;margin:0 0 16px">Pick your seat and pay with Tingg</p><div style="width:340px;margin:0 auto">{{ qr(url, 12)|safe }}</div><p style="font-size:16px;margin-top:12px" class="muted">{{ l.label }}</p><p class="small muted">{{ url }}</p></div>
+<style>.tk .qr svg,div svg{max-width:100%;height:auto}@media print{.foot{display:none}}</style>{% endblock %}

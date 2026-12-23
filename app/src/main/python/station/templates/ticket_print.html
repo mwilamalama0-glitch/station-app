@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% from "_ticket_card.html" import card with context %}{% block content %}
+<div class="no-print tkt-actions"><button class="btn gold" onclick="print()">&#128424; Print tickets</button> <a class="btn dark" href="{{ url_for('ticket_pdf', ref=b.ref) }}">PDF</a> <a class="btn ghost" href="{{ url_for('sell') }}">New sale</a><span class="small muted">Booking <b>{{ b.ref }}</b> &middot; paid {{ money(b.total) }} ({{ b.pay_method }}) &middot; {{ cfg('station') }}</span></div>
+{% for k in tks %}{{ card(k, t, b) }}{% endfor %}
+{% for ob, ot, otks in others %}{% for k in otks if k.status in ('valid','boarded') %}{{ card(k, ot, ob) }}{% endfor %}{% endfor %}{% endblock %}

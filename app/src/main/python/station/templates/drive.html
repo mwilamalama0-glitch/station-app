@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Share bus location</title>
+<style>body{font-family:system-ui,sans-serif;background:#111;color:#fff;margin:0;padding:20px;text-align:center}h1{color:#ffc20e;font-size:22px}.b{display:block;width:100%;padding:22px;font-size:20px;font-weight:700;border:0;border-radius:14px;margin:14px 0;background:#ffc20e;color:#111}.b.off{background:#333;color:#fff}#st{font-size:18px;margin:18px 0;min-height:48px}.s{color:#aaa;font-size:14px}</style></head><body>
+<h1>{{ t.origin }} to {{ t.dest }}</h1><p>{{ t.reg }} &middot; {{ t.dep_at }}</p>
+{% if not g.active %}<p>Tracking for this trip is closed.</p>{% else %}
+<button class="b" id="go">Start sharing location</button><button class="b off" id="no" style="display:none">Stop sharing</button><div id="st">Not sharing</div>
+<p class="s">Keep this page open and the screen on while driving. Only the bus position is shared, to passengers who bought a ticket for this trip.</p>{% endif %}
+<script>
+var tok={{ token|tojson }},w=null,last=0,lock=null,n=0;
+function say(t){document.getElementById("st").textContent=t}
+function send(p){var now=Date.now();if(now-last<8000)return;last=now;
+ fetch("/drive/"+tok+"/ping",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({lat:p.coords.latitude,lng:p.coords.longitude,speed:p.coords.speed!=null?p.coords.speed*3.6:null,heading:p.coords.heading,acc:p.coords.accuracy})})
+ .then(function(r){return r.json()}).then(function(j){if(j.ok){n++;say("Sharing. Sent "+n+" updates. Last: "+new Date().toLocaleTimeString())}else{say(j.message||"Stopped");stop()}}).catch(function(){say("No internet. Trying again...")})}
+function stop(){if(w!=null)navigator.geolocation.clearWatch(w);w=null;if(lock){try{lock.release()}catch(e){}}document.getElementById("go").style.display="block";document.getElementById("no").style.display="none"}
+var go=document.getElementById("go");if(go){go.onclick=function(){
+ if(!navigator.geolocation){say("This phone or browser cannot share location.");return}
+ if(!window.isSecureContext){say("Open this link from the https address, not http.");return}
+ w=navigator.geolocation.watchPosition(send,function(e){say(e.code==1?"Location is blocked. Allow location for this page in the phone settings.":"Cannot get the location yet...")},{enableHighAccuracy:true,maximumAge:5000,timeout:30000});
+ if(navigator.wakeLock){navigator.wakeLock.request("screen").then(function(l){lock=l}).catch(function(){})}
+ go.style.display="none";document.getElementById("no").style.display="block";say("Starting...")};
+ document.getElementById("no").onclick=function(){stop();fetch("/drive/"+tok+"/stop",{method:"POST"});say("Stopped sharing")}}
+</script></body></html>

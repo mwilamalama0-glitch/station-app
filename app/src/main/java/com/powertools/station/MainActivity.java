@@ -30,6 +30,9 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
+import com.chaquo.python.Python;
+import com.chaquo.python.android.AndroidPlatform;
+
 /**
  * Station app (trial version). It opens the Station system at the address saved on the phone.
  * The address can be changed at any time: three dots menu > Change server address.
@@ -39,6 +42,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String PREFS = "station_app";
     private static final String KEY_SERVER = "server";
     private static final int REQ_PERMS = 41;
+    private static final String LOCAL = "http://127.0.0.1:5199";
     private static final String DEMO = "file:///android_asset/demo.html";
 
     private WebView web;
@@ -77,7 +81,7 @@ public class MainActivity extends AppCompatActivity {
                 if ("file".equals(u.getScheme())) return false; // built-in demo pages
                 String scheme = u.getScheme() == null ? "" : u.getScheme();
                 String host = u.getHost() == null ? "" : u.getHost();
-                Uri base = Uri.parse(server());
+                Uri base = Uri.parse(server().isEmpty() ? LOCAL : server());
                 if ((scheme.equals("http") || scheme.equals("https")) && host.equalsIgnoreCase(base.getHost() == null ? "" : base.getHost())) {
                     return false; // stay inside the app
                 }
@@ -106,7 +110,7 @@ public class MainActivity extends AppCompatActivity {
                     new AlertDialog.Builder(MainActivity.this)
                             .setTitle("Cannot reach Powertools")
                             .setMessage("Check that the phone has internet and that this address is right:\n\n" + server())
-                            .setPositiveButton("Try again", (d, w) -> web.loadUrl(server()))
+                            .setPositiveButton("Try again", (d, w) -> web.loadUrl(server().isEmpty() ? LOCAL : server()))
                             .setNeutralButton("Change address", (d, w) -> askServer(false))
                             .setNegativeButton("Close", null)
                             .show();
@@ -151,12 +155,32 @@ public class MainActivity extends AppCompatActivity {
         }, "PT");
 
         if (server().isEmpty()) {
-            web.loadUrl(DEMO);
+            if (savedInstanceState == null) startLocal(); else web.restoreState(savedInstanceState);
         } else if (savedInstanceState == null) {
             web.loadUrl(server());
         } else {
             web.restoreState(savedInstanceState);
         }
+    }
+
+    /** Runs the real Station system inside the phone (offline trial). Falls back to the simple demo page. */
+    private void startLocal() {
+        bar.setVisibility(View.VISIBLE);
+        new Thread(() -> {
+            boolean ok = false;
+            try {
+                if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
+                Python.getInstance().getModule("launcher").callAttr("start", getFilesDir().getAbsolutePath(), 5199);
+                ok = true;
+            } catch (Throwable t) {
+                ok = false;
+            }
+            final boolean up = ok;
+            runOnUiThread(() -> {
+                bar.setVisibility(View.GONE);
+                web.loadUrl(up ? LOCAL : DEMO);
+            });
+        }).start();
     }
 
     private String server() {
@@ -196,7 +220,7 @@ public class MainActivity extends AppCompatActivity {
         menu.add(0, 1, 0, "Reload");
         menu.add(0, 2, 1, "Home");
         menu.add(0, 3, 2, "Change server address");
-        menu.add(0, 4, 3, "Demo");
+        menu.add(0, 4, 3, "Simple demo page");
         return true;
     }
 
@@ -204,7 +228,7 @@ public class MainActivity extends AppCompatActivity {
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         switch (item.getItemId()) {
             case 1: web.reload(); return true;
-            case 2: web.loadUrl(server().isEmpty() ? DEMO : server()); return true;
+            case 2: web.loadUrl(server().isEmpty() ? LOCAL : server()); return true;
             case 4: web.loadUrl(DEMO); return true;
             case 3: askServer(false); return true;
             default: return super.onOptionsItemSelected(item);

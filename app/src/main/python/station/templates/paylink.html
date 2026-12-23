@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% from "_icons.html" import ico %}{% block content %}
+<div class="card"><div class="card-h"><h2>Payment link for {{ b.ref }}</h2><a class="btn sm ghost" href="{{ url_for('bookings', s=b.ref) }}">Back</a></div><div class="card-b">
+<p>{{ b.name }} &middot; <b>{{ b.phone }}</b> &middot; {{ t.origin }} to {{ t.dest }}, {{ dmy(t.dep_at) }} &middot; <b>{{ money(b.total) }}</b></p>
+<p class="muted small">The number and the amount are already filled in. The customer taps the link, approves on their phone and enters their mobile money PIN. The ticket is issued automatically once Tingg confirms the payment.</p>
+{% if test %}<div class="flash ok">Test mode: Tingg is not connected yet, so the link opens the payment page and the prompt is simulated.</div>{% endif %}
+<div class="plk"><div><h3>{{ ico('phone') }} One-tap link</h3><p class="small muted">Sends the Tingg prompt for {{ money(b.total) }} to {{ b.phone }} the moment it is opened.</p>
+<div class="row" style="gap:8px;flex-wrap:nowrap"><input id="l1" readonly value="{{ quick }}" onclick="this.select()" style="flex:1;min-width:0"><button class="btn sm" style="flex:none" type="button" data-copy="l1">Copy</button></div>
+<form method="post" style="margin-top:8px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="sms"><input type="hidden" name="link" value="{{ quick }}"><button class="btn dark sm">{{ ico('chat') }} Send by SMS to {{ b.phone }}</button></form></div>
+<div class="plk-q">{{ qr1|safe }}<span class="small muted">Scan to pay on the customer's own phone</span></div></div>
+<hr style="border:0;border-top:1px solid #e6e1d4;margin:18px 0">
+<h3>{{ ico('card') }} Tingg payment page link</h3><p class="small muted">A page hosted by Tingg with the number and the amount fixed. Use this if the one-tap link does not send a prompt on your merchant account.</p>
+{% if tingg %}<div class="plk"><div><div class="row" style="gap:8px;flex-wrap:nowrap"><input id="l2" readonly value="{{ tingg }}" onclick="this.select()" style="flex:1;min-width:0"><button class="btn sm" style="flex:none" type="button" data-copy="l2">Copy</button></div>
+<form method="post" style="margin-top:8px"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="sms"><input type="hidden" name="link" value="{{ tingg }}"><input type="hidden" name="tingg" value="{{ tingg }}"><button class="btn dark sm">{{ ico('chat') }} Send by SMS</button></form></div><div class="plk-q">{{ qr2|safe }}</div></div>
+{% else %}<form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="tingg"><button class="btn sm">Create Tingg page link</button></form>{% endif %}
+</div></div>{% endblock %}
+{% block scripts %}<script>document.querySelectorAll("[data-copy]").forEach(function(b){b.onclick=function(){var i=document.getElementById(b.dataset.copy);i.select();try{navigator.clipboard.writeText(i.value)}catch(e){document.execCommand("copy")}b.textContent="Copied";setTimeout(function(){b.textContent="Copy"},1500)}})</script>{% endblock %}
