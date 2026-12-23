@@ -34,7 +34,7 @@ DEFAULTS = {
     "tingg_client_id": "", "tingg_api_key": "", "tingg_env": "sandbox", "tingg_client_secret": "", "tingg_service_code": "", "tingg_base": "", "tingg_code_mtn": "", "tingg_code_airtel": "", "tingg_code_zamtel": "",
     "momo_base": "https://sandbox.momodeveloper.mtn.com", "momo_subscription_key": "", "momo_api_user": "", "momo_api_key": "", "momo_env": "sandbox", "momo_currency": "EUR",
     "sms_mode": "outbox", "sms_url": "", "sms_token": "", "sms_sender": "POWERTOOLS",
-    "api_token": "", "online_enabled": "1", "demo_payments": "0", "overbook": "1", "overbook_online": "1", "overbook_max": "0", "warn_left": "5", "through_discount": "10", "parcel_base": "30", "parcel_per_kg": "8", "parcel_levels": "Standard=1, Express=1.5, Priority=2", "parcel_express_note": "Express and Priority parcels are loaded first and sent on the next bus.", "resched_self": "1", "resched_cutoff_h": "3", "resched_max": "2", "resched_fee": "0", "missed_fee": "0", "return_discount": "5", "connect_min_wait": "90", "connect_max_wait_h": "12", "connect_hubs": "Lusaka, Kapiri Mposhi", "powertools_url": "",
+    "api_token": "", "online_enabled": "1", "demo_payments": "0", "overbook": "1", "overbook_online": "1", "overbook_max": "0", "warn_left": "5", "through_discount": "10", "parcel_base": "30", "parcel_per_kg": "8", "courier_base": "60", "courier_per_kg": "12", "courier_levels": "Standard=1, Express=1.5, Same day=2.5", "courier_pickup_fee": "30", "courier_delivery_fee": "40", "resched_self": "1", "resched_cutoff_h": "3", "resched_max": "2", "resched_fee": "0", "missed_fee": "0", "return_discount": "5", "connect_min_wait": "90", "connect_max_wait_h": "12", "connect_hubs": "Lusaka, Kapiri Mposhi", "powertools_url": "",
     "tts_provider": "", "tts_key": "", "tts_region": "southafricanorth", "tts_voice": "", "tts_daily_cap": "3000",
 }
 
@@ -73,7 +73,7 @@ def init(app):
         if "pickup" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN pickup TEXT")
         if "link_to" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN link_to INTEGER")
         pc = [r["name"] for r in db.execute("PRAGMA table_info(parcels)").fetchall()]
-        for col_, typ_ in (("level", "TEXT"), ("origin", "TEXT"), ("dest", "TEXT"), ("pin", "TEXT"), ("delivered_at", "TEXT"), ("place", "TEXT")):
+        for col_, typ_ in (("level", "TEXT"), ("origin", "TEXT"), ("dest", "TEXT"), ("pin", "TEXT"), ("delivered_at", "TEXT"), ("place", "TEXT"), ("service", "TEXT"), ("pickup_addr", "TEXT"), ("deliver_addr", "TEXT"), ("value", "REAL")):
             if col_ not in pc: db.execute(f"ALTER TABLE parcels ADD COLUMN {col_} {typ_}")
         if "link_kind" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN link_kind TEXT")
         if "drop_name" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN drop_name TEXT")
