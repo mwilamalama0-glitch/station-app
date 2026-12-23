@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block content %}<div class="card"><div class="card-b"><h1>Change your travel date</h1>
+<p>Ticket <b>{{ b.ref }}</b>: {{ t.origin }} &rarr; {{ t.dest }} &middot; {{ dmy(t.dep_at) }} &middot; {{ n }} passenger{{ 's' if n != 1 }}</p>
+{% if stage == 'phone' %}<form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><label>Type the phone number used for this booking</label><input name="phone" inputmode="tel" required style="width:100%;max-width:320px"><br><br><button class="btn">Show other buses</button> <a class="btn ghost" href="{{ url_for('ticket', ref=b.ref) }}">Back</a></form>
+{% else %}<p class="muted">Choose the new bus. Your ticket and QR code stay the same. We keep your seat numbers when they are free, otherwise we choose seats for you, and send you a new SMS.</p>
+<form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="phone" value="{{ phone }}">
+{% for c in choices %}<label class="ck" style="display:block;padding:10px;border:1px solid #ddd;border-radius:10px;margin-bottom:8px"><input type="radio" name="target" value="{{ c.id }}" required> <b>{{ dmy(c.dep_at) }}</b> &middot; bus {{ c.reg }} &middot; {{ c.left }} seats left</label>{% else %}<p class="flash err">No other bus with enough seats is on sale yet. Please try again later or visit the station.</p>{% endfor %}
+{% if choices %}<button class="btn">Change my travel date</button> {% endif %}<a class="btn ghost" href="{{ url_for('ticket', ref=b.ref) }}">Back</a></form>{% endif %}
+</div></div>{% endblock %}

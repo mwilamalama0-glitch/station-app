@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS bus_pos(bus_id INTEGER PRIMARY KEY, lat REAL, lng REA
 CREATE TABLE IF NOT EXISTS gps_trail(id INTEGER PRIMARY KEY AUTOINCREMENT, bus_id INTEGER, lat REAL, lng REAL, at TEXT);
 CREATE INDEX IF NOT EXISTS ix_trail ON gps_trail(bus_id, id);
 CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY AUTOINCREMENT, booking_id INTEGER NOT NULL, provider TEXT, method TEXT, phone TEXT, amount REAL, status TEXT DEFAULT 'pending', ext_ref TEXT, created_at TEXT, note TEXT);
+CREATE TABLE IF NOT EXISTS moves(id INTEGER PRIMARY KEY AUTOINCREMENT, booking_id INTEGER, from_trip INTEGER, to_trip INTEGER, kind TEXT, fee REAL DEFAULT 0, by_user TEXT, note TEXT, created_at TEXT);
 CREATE TABLE IF NOT EXISTS refunds(id INTEGER PRIMARY KEY AUTOINCREMENT, booking_id INTEGER, amount REAL, reason TEXT, by_user TEXT, created_at TEXT);
 CREATE TABLE IF NOT EXISTS parcels(id INTEGER PRIMARY KEY AUTOINCREMENT, code TEXT UNIQUE, kind TEXT, trip_id INTEGER, sender TEXT, sender_phone TEXT, receiver TEXT, receiver_phone TEXT, descr TEXT, weight REAL, fee REAL, status TEXT DEFAULT 'received', pay_method TEXT, created_at TEXT, by_user TEXT);
 CREATE TABLE IF NOT EXISTS sms(id INTEGER PRIMARY KEY AUTOINCREMENT, to_no TEXT, body TEXT, status TEXT, created_at TEXT, info TEXT);
@@ -32,7 +33,7 @@ DEFAULTS = {
     "tingg_client_id": "", "tingg_api_key": "", "tingg_env": "sandbox", "tingg_client_secret": "", "tingg_service_code": "", "tingg_base": "", "tingg_code_mtn": "", "tingg_code_airtel": "", "tingg_code_zamtel": "",
     "momo_base": "https://sandbox.momodeveloper.mtn.com", "momo_subscription_key": "", "momo_api_user": "", "momo_api_key": "", "momo_env": "sandbox", "momo_currency": "EUR",
     "sms_mode": "outbox", "sms_url": "", "sms_token": "", "sms_sender": "POWERTOOLS",
-    "api_token": "", "online_enabled": "1", "demo_payments": "0", "overbook": "1", "overbook_online": "1", "overbook_max": "0", "warn_left": "5", "through_discount": "10", "return_discount": "5", "connect_min_wait": "90", "connect_max_wait_h": "12", "connect_hubs": "Lusaka, Kapiri Mposhi", "powertools_url": "",
+    "api_token": "", "online_enabled": "1", "demo_payments": "0", "overbook": "1", "overbook_online": "1", "overbook_max": "0", "warn_left": "5", "through_discount": "10", "resched_self": "1", "resched_cutoff_h": "3", "resched_max": "2", "resched_fee": "0", "missed_fee": "0", "return_discount": "5", "connect_min_wait": "90", "connect_max_wait_h": "12", "connect_hubs": "Lusaka, Kapiri Mposhi", "powertools_url": "",
     "tts_provider": "", "tts_key": "", "tts_region": "southafricanorth", "tts_voice": "", "tts_daily_cap": "3000",
 }
 

@@ -209,6 +209,49 @@ def create_return(ta, tb, o, d, seats_a, seats_b, names, name, phone, channel, u
     ex("UPDATE bookings SET total=?, link_kind='return' WHERE id=?", (b1["total"] + b2["total"], b1["id"])); commit()
     return q1("SELECT * FROM bookings WHERE id=?", (b1["id"],)), ""
 
+def move_booking(bid, target, by="", kind="staff", fee=0.0, seats=None, note="", online=False):
+    """Move a booking (all its passengers) to another trip on the same route. Keeps the same seats when they are free, otherwise picks free ones.
+    Returns (booking, error)."""
+    b = q1("SELECT * FROM bookings WHERE id=?", (bid,))
+    if not b or b["status"] not in ("paid", "held"): return None, "Only paid bookings can be moved."
+    tks = q("SELECT * FROM tickets WHERE booking_id=? AND status IN ('held','valid','boarded') ORDER BY id", (bid,))
+    if not tks: return None, "This booking has no active tickets."
+    if any(k["status"] == "boarded" for k in tks): return None, "A passenger has already boarded, so this booking cannot be moved."
+    t, nt = trip_info(b["trip_id"]), trip_info(int(target or 0))
+    if not nt: return None, "Choose the bus to move to."
+    if nt["id"] == t["id"]: return None, "Choose a different bus."
+    if nt["route_id"] != t["route_id"]: return None, "A booking can only move to a bus on the same route."
+    e = sellable(nt, online)
+    if e: return None, e
+    taken = taken_seats(nt["id"]); labels = [x for row in seat_labels(nt) for x in row]; free = [x for x in labels if x not in taken]
+    n = len(tks)
+    if seats:
+        seats = [s.strip().upper() for s in seats if s.strip()]
+        if len(seats) != n or len(set(seats)) != n: return None, f"Choose exactly {n} different seat(s)."
+        if any(s not in free for s in seats): return None, "One of those seats is not free on that bus."
+    else:
+        seats = []
+        for k in tks:
+            if k["seat"] in free and k["seat"] not in seats: seats.append(k["seat"])
+        for x in free:
+            if len(seats) >= n: break
+            if x not in seats: seats.append(x)
+        if len(seats) < n: return None, "That bus does not have enough free seats."
+        # keep each passenger on the old seat number when it is free, otherwise hand out the remaining seats in order
+        keep = {k["id"]: k["seat"] for k in tks if k["seat"] in seats}; rest = [x for x in seats if x not in keep.values()]
+        seats = [keep.get(k["id"]) or rest.pop(0) for k in tks]
+    for k, s_ in zip(tks, seats): ex("UPDATE tickets SET trip_id=?, seat=? WHERE id=?", (nt["id"], s_, k["id"]))
+    ex("UPDATE bookings SET trip_id=? WHERE id=?", (nt["id"], bid))
+    try:                                   # the pick-up time follows the new departure
+        chs = pickup_choices(nt["route_id"], nt["dep_at"]); m = next((c_ for c_ in chs if b["pickup_id"] and c_["id"] == b["pickup_id"]), None)
+        if m: ex("UPDATE bookings SET pickup_time=? WHERE id=?", (m["time"], bid))
+        elif b["pickup"] and b["pickup"] == (cfg("station") or "Bus station"): ex("UPDATE bookings SET pickup_time=? WHERE id=?", (nt["dep_at"][11:16], bid))
+    except Exception: pass
+    ex("INSERT INTO moves(booking_id,from_trip,to_trip,kind,fee,by_user,note,created_at) VALUES (?,?,?,?,?,?,?,?)", (bid, t["id"], nt["id"], kind, float(fee or 0), by, note[:200], NOW()))
+    audit(by or "passenger", f"booking {b['ref']} {kind} move trip {t['id']} -> {nt['id']} seats {','.join(seats)} fee K{float(fee or 0):.2f}")
+    commit()
+    return q1("SELECT * FROM bookings WHERE id=?", (bid,)), ""
+
 def leg_fare(t, board, drop):
     """Fare for one seat from where the passenger gets on to where they get off. Returns (fare, error)."""
     tf = float(t["fare"]); pts = leg_points(t); board = str(board or ""); drop = str(drop or "")

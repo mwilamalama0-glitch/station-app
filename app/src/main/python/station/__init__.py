@@ -8,7 +8,7 @@ from . import db as D
 from .db import q, q1, ex, commit, cfg, setcfg
 from . import core as C, gateway as G, chatbot as CB, tts as TTS
 
-VERSION = "1.67"
+VERSION = "1.68"
 PRODUCTION = os.environ.get("STATION_ENV", "").lower() == "production"
 _hits = {}; _hl = threading.Lock()
 def _limited(key, n, secs):
@@ -409,11 +409,95 @@ def create_app(path=None):
         if not o or o["status"] not in ("paid", "refunded"): return []
         return [(o, C.trip_info(o["trip_id"]), q("SELECT * FROM tickets WHERE booking_id=? AND status IN ('valid','boarded','refunded','cancelled') ORDER BY seat", (o["id"],)))]
 
+    def _trip_choices(t, n, counter, min_dep=None, limit=60):
+        """Open trips on the same route as t with at least n free seats."""
+        now = datetime.now().strftime("%Y-%m-%d %H:%M"); lo = max(now, min_dep or now)
+        rows = q("""SELECT t2.*, bs.reg, COALESCE(bs.capacity,bs.rows*bs.cols) cap,
+                 (SELECT COUNT(*) FROM tickets k WHERE k.trip_id=t2.id AND k.status IN ('held','valid','boarded')) used
+                 FROM trips t2 JOIN buses bs ON bs.id=t2.bus_id WHERE t2.route_id=? AND t2.id<>? AND t2.status='open' AND (t2.online=1 OR ?=1) AND t2.dep_at>=? ORDER BY t2.dep_at LIMIT ?""",
+                 (t["route_id"], t["id"], 1 if counter else 0, lo, limit))
+        return [dict(r_, left=r_["cap"] - r_["used"]) for r_ in rows if r_["cap"] - r_["used"] >= n]
+
+    @app.route("/staff/reschedule/<int:bid>", methods=["GET", "POST"])
+    @staff("cashier", "operations")
+    def reschedule(bid):
+        C.expire_holds()
+        b = q1("SELECT * FROM bookings WHERE id=?", (bid,)) or abort(404)
+        t = C.trip_info(b["trip_id"]); tks = q("SELECT * FROM tickets WHERE booking_id=? AND status IN ('held','valid','boarded') ORDER BY id", (bid,))
+        back = request.values.get("back") or url_for("bookings", s=b["ref"])
+        if not back.startswith("/"): back = url_for("bookings", s=b["ref"])
+        departed = t["dep_at"] < datetime.now().strftime("%Y-%m-%d %H:%M")
+        fee_def = float(cfg("missed_fee", "0") or 0) if departed else float(cfg("resched_fee", "0") or 0)
+        if request.method == "POST":
+            try: fee = max(0.0, float(request.form.get("fee") or 0))
+            except ValueError: fee = 0.0
+            seats = [x for x in request.form.get("seats", "").replace(";", ",").split(",") if x.strip()]
+            nb, err = C.move_booking(bid, request.form.get("target"), session["u"], "left behind" if departed else "staff", fee, seats or None, request.form.get("note", ""))
+            if err: flash(err, "err"); return redirect(url_for("reschedule", bid=bid, back=back))
+            C.send_ticket_sms(bid)
+            flash(f"Moved to the new bus. New ticket SMS sent.{(' Fee taken: K%.2f.' % fee) if fee else ''}", "ok"); return redirect(back)
+        return render_template("resched.html", b=b, t=t, tks=tks, departed=departed, fee=fee_def, back=back, choices=_trip_choices(t, len(tks), True),
+                               moves=q("SELECT m.*, a.dep_at f_dep, c.dep_at t_dep FROM moves m LEFT JOIN trips a ON a.id=m.from_trip LEFT JOIN trips c ON c.id=m.to_trip WHERE m.booking_id=? ORDER BY m.id DESC", (bid,)))
+
+    @app.route("/staff/left/<int:tid>", methods=["GET", "POST"])
+    @staff("cashier", "operations")
+    def left_behind(tid):
+        t = C.trip_info(tid) or abort(404)
+        if request.method == "POST":
+            a = request.form.get("act"); bid = int(request.form.get("bid") or 0)
+            if a == "noshow":
+                for k in q("SELECT * FROM tickets WHERE booking_id=? AND trip_id=? AND status='valid'", (bid, tid)): ex("UPDATE tickets SET status='noshow' WHERE id=?", (k["id"],))
+                C.audit(session["u"], f"no-show booking {bid} trip {tid}"); commit(); flash("Marked as no-show. The seats are free.", "ok")
+            elif a == "sms":
+                bb = q1("SELECT * FROM bookings WHERE id=?", (bid,))
+                if bb: C.sms(bb["phone"], f"{cfg('company')}: you did not board the {t['origin']}-{t['dest']} bus of {t['dep_at']} (ticket {bb['ref']}). Please come to the station to move to the next bus.")
+                flash("SMS sent.", "ok")
+            elif a == "smsall":
+                n = 0
+                for bb in q("SELECT DISTINCT b.* FROM bookings b JOIN tickets k ON k.booking_id=b.id WHERE k.trip_id=? AND k.status='valid'", (tid,)):
+                    C.sms(bb["phone"], f"{cfg('company')}: you did not board the {t['origin']}-{t['dest']} bus of {t['dep_at']} (ticket {bb['ref']}). Please come to the station to move to the next bus."); n += 1
+                flash(f"SMS sent to {n} booking(s).", "ok")
+            return redirect(url_for("left_behind", tid=tid))
+        rows = q("""SELECT b.id bid, b.ref, b.name, b.phone, GROUP_CONCAT(k.seat) seats, COUNT(*) n FROM tickets k JOIN bookings b ON b.id=k.booking_id
+                    WHERE k.trip_id=? AND k.status='valid' AND b.status='paid' GROUP BY b.id ORDER BY b.name""", (tid,))
+        return render_template("left.html", t=t, rows=rows, departed=t["dep_at"] < datetime.now().strftime("%Y-%m-%d %H:%M"), fee=float(cfg("missed_fee", "0") or 0))
+
+    def _self_ok(b):
+        """Why a passenger cannot change the date alone, or '' when they can."""
+        if cfg("resched_self", "1") != "1": return "Changing the date online is switched off. Please visit the station."
+        if float(cfg("resched_fee", "0") or 0) > 0: return "A change fee applies. Please visit the station to change your date."
+        if b["status"] != "paid": return "Only paid tickets can be changed."
+        t = C.trip_info(b["trip_id"])
+        if any(k["status"] == "boarded" for k in q("SELECT status FROM tickets WHERE booking_id=?", (b["id"],))): return "You have already boarded."
+        lim = (datetime.now() + timedelta(hours=int(cfg("resched_cutoff_h", "3") or 0))).strftime("%Y-%m-%d %H:%M")
+        if t["dep_at"] < lim: return f"Changes close {cfg('resched_cutoff_h', '3')} hours before departure. Please visit the station."
+        if q1("SELECT COUNT(*) c FROM moves WHERE booking_id=? AND kind='self'", (b["id"],))["c"] >= int(cfg("resched_max", "2") or 2): return "You have already changed this ticket the most times allowed. Please visit the station."
+        return ""
+
+    @app.route("/t/<ref>/change", methods=["GET", "POST"])
+    def ticket_change(ref):
+        b = bk(ref); C.expire_holds()
+        why = _self_ok(b); t = C.trip_info(b["trip_id"]); n = q1("SELECT COUNT(*) c FROM tickets WHERE booking_id=? AND status='valid'", (b["id"],))["c"]
+        if why: return render_template("msg.html", title="Change travel date", msg=why), 200
+        stage, phone, choices = "phone", "", []
+        if request.method == "POST":
+            if _limited("chg:" + (request.remote_addr or "?"), 10, 600): flash("Too many attempts. Please wait a few minutes.", "err"); return redirect(request.url)
+            phone = C.norm_phone(request.form.get("phone", ""))
+            if not phone or phone != C.norm_phone(b["phone"]): flash("That phone number does not match this ticket.", "err")
+            elif request.form.get("target"):
+                nb, err = C.move_booking(b["id"], request.form.get("target"), "", "self", 0, None, "changed by passenger", online=True)
+                if err: flash(err, "err"); stage = "pick"
+                else:
+                    C.send_ticket_sms(b["id"]); flash("Your travel date is changed. A new ticket SMS has been sent.", "ok"); return redirect(url_for("ticket", ref=ref))
+            else: stage = "pick"
+            if stage == "pick": choices = _trip_choices(t, n, False, (datetime.now() + timedelta(hours=int(cfg("resched_cutoff_h", "3") or 0))).strftime("%Y-%m-%d %H:%M"))
+        return render_template("change.html", b=b, t=t, n=n, stage=stage, phone=request.form.get("phone", ""), choices=choices)
+
     @app.route("/t/<ref>")
     def ticket(ref):
         b = bk(ref)
         if b["status"] not in ("paid", "refunded"): return redirect(url_for("pay", ref=ref))
-        return render_template("ticket.html", others=_linked(b), b=b, t=C.trip_info(b["trip_id"]), tks=q("SELECT * FROM tickets WHERE booking_id=? AND status IN ('valid','boarded','refunded','cancelled') ORDER BY seat", (b["id"],)), live=b["status"] == "paid", demo=bool(q1("SELECT 1 FROM payments WHERE booking_id=? AND provider='test'", (b["id"],))), motto=cfg("motto"))
+        return render_template("ticket.html", can_change=(not _self_ok(b)), others=_linked(b), b=b, t=C.trip_info(b["trip_id"]), tks=q("SELECT * FROM tickets WHERE booking_id=? AND status IN ('valid','boarded','refunded','cancelled') ORDER BY seat", (b["id"],)), live=b["status"] == "paid", demo=bool(q1("SELECT 1 FROM payments WHERE booking_id=? AND provider='test'", (b["id"],))), motto=cfg("motto"))
 
     @app.route("/t/<ref>.pdf")
     def ticket_pdf(ref):

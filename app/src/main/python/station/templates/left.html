@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block content %}<h1>Left behind and not boarded</h1>
+<p>{{ t.origin }} &rarr; {{ t.dest }} &middot; {{ dmy(t.dep_at) }} &middot; bus <b>{{ t.reg }}</b>{% if departed %} <span class="tag warn">departed</span>{% else %} <span class="tag">not yet departed</span>{% endif %}</p>
+<div class="card"><div class="card-b" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between"><div class="small muted">Paid passengers who have not boarded this bus. Move them to the next bus, mark them as no-show, or send them an SMS.{% if fee %} Left-behind fee: {{ money(fee) }}.{% endif %}</div>
+{% if rows %}<form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="act" value="smsall"><button class="btn sm dark">SMS everyone listed</button></form>{% endif %}</div></div>
+<div class="card" style="overflow-x:auto"><table><thead><tr><th>Passenger</th><th>Phone</th><th>Seats</th><th>Ref</th><th></th></tr></thead><tbody>
+{% for r in rows %}<tr><td>{{ r.name }}</td><td>{{ r.phone }}</td><td>{{ r.seats.split(',')|map('seatname')|join(', ') }}</td><td>{{ r.ref }}</td><td style="white-space:nowrap">
+<a class="btn sm" href="{{ url_for('reschedule', bid=r.bid, back=url_for('left_behind', tid=t.id)) }}">Move to another bus</a>
+<form method="post" style="display:inline"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><input type="hidden" name="bid" value="{{ r.bid }}"><button class="btn sm ghost" name="act" value="sms">SMS</button> <button class="btn sm ghost" name="act" value="noshow" onclick="return confirm('Mark as no-show? The seat becomes free and the ticket is not valid on this bus.')">No-show</button></form></td></tr>
+{% else %}<tr><td colspan="5" class="muted">Everyone has boarded, or there are no paid tickets for this bus.</td></tr>{% endfor %}</tbody></table></div>
+<p><a href="{{ url_for('manifest', tid=t.id) }}">Back to the manifest</a></p>{% endblock %}
