@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Station" parent="Theme.AppCompat.DayNight.DarkActionBar">
+        <item name="colorPrimary">#111111</item>
+        <item name="colorPrimaryDark">#000000</item>
+        <item name="colorAccent">#F5B800</item>
+    </style>
+</resources>
