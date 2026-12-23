@@ -31,6 +31,7 @@ chaquopy {
     defaultConfig {
         version = "3.11"
         pip {
+            options "--only-binary=:all:"
             install "flask>=3.0"
             install "segno"
             install "requests"
