@@ -8,7 +8,7 @@ from . import db as D
 from .db import q, q1, ex, commit, cfg, setcfg
 from . import core as C, gateway as G, chatbot as CB, tts as TTS
 
-VERSION = "1.63"
+VERSION = "1.64"
 PRODUCTION = os.environ.get("STATION_ENV", "").lower() == "production"
 _hits = {}; _hl = threading.Lock()
 def _limited(key, n, secs):
@@ -139,8 +139,10 @@ def create_app(path=None):
             places.setdefault(r["name"].strip().lower(), r["name"].strip())
         dests = sorted(places.values()); origins = sorted(places.values(), key=lambda n: (n.lower() != "lusaka", n))
         o, d, day = request.args.get("from", ""), request.args.get("to", ""), request.args.get("date", "")
+        via = request.args.get("via", "")
+        if via not in ("direct", "connect"): via = ""
         trips = []
-        if request.args:
+        if request.args and via != "connect":
             sql = """SELECT t.*, r.origin, r.dest, r.duration_min, b.reg, COALESCE(b.capacity,b.rows*b.cols) cap,
                      (SELECT COUNT(*) FROM tickets k WHERE k.trip_id=t.id AND k.status IN ('held','valid','boarded')) used
                      FROM trips t JOIN routes r ON r.id=t.route_id JOIN buses b ON b.id=t.bus_id
@@ -161,8 +163,8 @@ def create_app(path=None):
                 except Exception: pass
                 trips.append(x)
                 if len(trips) >= 60: break
-        conns = C.find_connections(o, d, day) if (o and d and not trips) else []
-        return render_template("home.html", conns=conns, origins=origins, dests=dests, trips=trips, o=o, d=d, day=day, today=date.today().isoformat(), searched=bool(request.args))
+        conns = C.find_connections(o, d, day) if (o and d and via != "direct" and (via == "connect" or not trips)) else []
+        return render_template("home.html", via=via, conns=conns, origins=origins, dests=dests, trips=trips, o=o, d=d, day=day, today=date.today().isoformat(), searched=bool(request.args))
 
     @app.route("/trip/<int:tid>")
     def trip(tid):

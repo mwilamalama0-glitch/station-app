@@ -161,7 +161,7 @@ body.glass .tkt-hero h1,body.glass .tkt-hero p{color:#fff;text-shadow:0 1px 12px
 body.glass .hero{background:none;border-radius:0;padding:46px 18px 34px;margin:0;color:#fff}
 body.glass .hero h1{color:#fff;text-shadow:0 2px 18px rgba(30,20,10,.35)}body.glass .hero p{color:#f5efe6}
 .sbar{display:flex;flex-wrap:wrap;gap:0;align-items:stretch;max-width:860px;margin:0 auto;padding:10px;border-radius:22px;background:rgba(255,255,255,.62)!important;border:1px solid rgba(255,255,255,.75)!important;box-shadow:0 18px 50px rgba(30,20,10,.22)}
-.sbar .sf{flex:1 1 170px;text-align:left;padding:8px 16px;border-right:1px solid rgba(60,40,20,.14)}.sbar .sf:nth-child(3){border-right:0}
+.sbar .sf{flex:1 1 170px;text-align:left;padding:8px 16px;border-right:1px solid rgba(60,40,20,.14)}.sbar .sf:nth-child(4){border-right:0}
 .sbar label{font-size:11px;letter-spacing:.06em;color:#6b6155;margin:0 0 2px}.sbar select,.sbar input{width:100%;border:0!important;background:transparent!important;padding:2px 0!important;font-weight:600;font-size:16px;color:#1c1812;box-shadow:none!important}
 .sbar .btn{align-self:center;margin:4px 6px 4px auto}
 /* results */
