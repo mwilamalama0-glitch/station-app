@@ -8,7 +8,7 @@ from . import db as D
 from .db import q, q1, ex, commit, cfg, setcfg
 from . import core as C, gateway as G, chatbot as CB, tts as TTS
 
-VERSION = "1.64"
+VERSION = "1.65"
 PRODUCTION = os.environ.get("STATION_ENV", "").lower() == "production"
 _hits = {}; _hl = threading.Lock()
 def _limited(key, n, secs):
@@ -99,7 +99,7 @@ def create_app(path=None):
                     dep_date=lambda s: datetime.strptime(s[:10], "%Y-%m-%d").strftime("%a %d %b %Y"),
                     dmy=lambda s: (datetime.strptime(s[:10], "%Y-%m-%d").strftime("%d/%m/%Y") + (" " + s[11:16] if len(s) > 10 else "")) if s else "")
 
-    LIMITED = {"seller": {"sell", "ticket_print", "seat_view", "sell_connect"}, "md": {"dash", "reports", "seat_view"}}
+    LIMITED = {"seller": {"sell", "ticket_print", "seat_view", "sell_connect", "sell_return_pick", "sell_return"}, "md": {"dash", "reports", "seat_view"}}
     ROLE_NOTE = {"seller": "sell tickets, see the seat plans and print tickets", "md": "the dashboard, reports and seat plans (view only)"}
 
     def staff(*roles):
@@ -140,7 +140,8 @@ def create_app(path=None):
         dests = sorted(places.values()); origins = sorted(places.values(), key=lambda n: (n.lower() != "lusaka", n))
         o, d, day = request.args.get("from", ""), request.args.get("to", ""), request.args.get("date", "")
         via = request.args.get("via", "")
-        if via not in ("direct", "connect"): via = ""
+        if via not in ("direct", "connect", "return"): via = ""
+        rdate = request.args.get("rdate", "")
         trips = []
         if request.args and via != "connect":
             sql = """SELECT t.*, r.origin, r.dest, r.duration_min, b.reg, COALESCE(b.capacity,b.rows*b.cols) cap,
@@ -163,8 +164,8 @@ def create_app(path=None):
                 except Exception: pass
                 trips.append(x)
                 if len(trips) >= 60: break
-        conns = C.find_connections(o, d, day) if (o and d and via != "direct" and (via == "connect" or not trips)) else []
-        return render_template("home.html", via=via, conns=conns, origins=origins, dests=dests, trips=trips, o=o, d=d, day=day, today=date.today().isoformat(), searched=bool(request.args))
+        conns = C.find_connections(o, d, day) if (o and d and via not in ("direct", "return") and (via == "connect" or not trips)) else []
+        return render_template("home.html", via=via, rdate=rdate, conns=conns, origins=origins, dests=dests, trips=trips, o=o, d=d, day=day, today=date.today().isoformat(), searched=bool(request.args))
 
     @app.route("/trip/<int:tid>")
     def trip(tid):
@@ -229,6 +230,71 @@ def create_app(path=None):
             if err: flash(err, "err"); return redirect(url_for("connect", ta=ta, tb=tb, **{"from": o, "to": d, "hub": hub}))
             return redirect(url_for("pay", ref=bk_["ref"]))
         return render_template("connect.html", **_conn_ctx(a, b, la, lb, o, d, hub, False))
+
+    def _ret_trips(a, o, d, rdate, counter):
+        la = C.find_leg(C.route_seq(a), o, d); out = []
+        if not la: return None, out
+        try: arr = C._reach(a, la[1][1]).strftime("%Y-%m-%d %H:%M")
+        except Exception: arr = a["dep_at"]
+        rows = q("""SELECT t.*, r.origin, r.dest, r.duration_min, b.reg, COALESCE(b.capacity,b.rows*b.cols) cap,
+                 (SELECT COUNT(*) FROM tickets k WHERE k.trip_id=t.id AND k.status IN ('held','valid','boarded')) used
+                 FROM trips t JOIN routes r ON r.id=t.route_id JOIN buses b ON b.id=t.bus_id
+                 WHERE t.status='open' AND (t.online=1 OR ?=1) AND t.dep_at>? AND (?='' OR substr(t.dep_at,1,10)=?) ORDER BY t.dep_at LIMIT 400""", (1 if counter else 0, max(a["dep_at"], arr), rdate, rdate))
+        for r_ in rows:
+            x = dict(r_); lb = C.find_leg(C.route_seq(x), d, o)
+            if not lb: continue
+            x["lb"] = lb; out.append(x)
+            if len(out) >= 40: break
+        return la, out
+
+    def _ret_ctx(a, b, la, lb, o, d, counter):
+        disc = float(cfg("return_discount", "5") or 0); f1, f2 = la[2], lb[2]; tot = round((f1 + f2) * (100 - disc) / 100)
+        ka, kb = C.taken_seats(a["id"]), C.taken_seats(b["id"])
+        return dict(a=a, b=b, la=la, lb=lb, o=o, d=d, disc=disc, f1=f1, f2=f2, tot=tot, seats_a=C.seat_labels(a), seats_b=C.seat_labels(b), taken_a=ka, taken_b=kb,
+                    maxs=int(cfg("max_seats", "6")), counter=counter, err=C.sellable(a, not counter) or C.sellable(b, not counter), fa=C.free_seats(a, ka), fb=C.free_seats(b, kb))
+
+    def _return_pick(ta, counter):
+        C.expire_holds()
+        o, d, rdate = request.args.get("from", ""), request.args.get("to", ""), request.args.get("rdate", "")
+        a = C.trip_info(ta) or abort(404)
+        la, rows = _ret_trips(a, o, d, rdate, counter)
+        if not la: flash("That bus does not make this journey.", "err"); return redirect(url_for("sell" if counter else "home"))
+        return render_template("return_pick.html", a=a, la=la, rows=rows, o=o, d=d, rdate=rdate, counter=counter, disc=float(cfg("return_discount", "5") or 0))
+
+    @app.route("/staff/return/<int:ta>")
+    @staff("cashier")
+    def sell_return_pick(ta): return _return_pick(ta, True)
+
+    @app.route("/return/<int:ta>")
+    def return_pick(ta): return _return_pick(ta, False)
+
+    def _return_book(ta, tb, counter):
+        C.expire_holds()
+        o, d = request.values.get("from", ""), request.values.get("to", "")
+        a, b = C.trip_info(ta) or abort(404), C.trip_info(tb) or abort(404)
+        la, lb = C.find_leg(C.route_seq(a), o, d), C.find_leg(C.route_seq(b), d, o)
+        if not la or not lb: flash("Those two buses do not make this return journey.", "err"); return redirect(url_for("sell" if counter else "home"))
+        if request.method == "POST":
+            if not counter and _limited("book:" + (request.remote_addr or "?"), 8, 600):
+                flash("Too many booking attempts from this device. Please wait a few minutes.", "err"); return redirect(request.url)
+            b1, err = C.create_return(ta, tb, o, d, request.form.getlist("seat1"), request.form.getlist("seat2"), request.form.getlist("pax"), request.form.get("name", ""),
+                                      (request.form.get("phone", "") or "0970000000") if counter else request.form.get("phone", ""), "counter" if counter else "online", session["u"] if counter else "")
+            if err: flash(err, "err"); return redirect(url_for("sell_return" if counter else "return_book", ta=ta, tb=tb, **{"from": o, "to": d}))
+            if not counter: return redirect(url_for("pay", ref=b1["ref"]))
+            method = request.form.get("method", "cash")
+            if method not in ("tingg", "cash"): method = "tingg"
+            if method == "cash" and cfg("counter_cash") == "0": method = "tingg"
+            ex("INSERT INTO payments(booking_id,provider,method,phone,amount,status,created_at) VALUES (?,?,?,?,?,?,?)", (b1["id"], "counter", method, b1["phone"], b1["total"], "pending", C.NOW()))
+            C.confirm_booking(b1["id"], method); C.audit(session["u"], f"counter return sale {b1['ref']} K{b1['total']:.2f} {method}")
+            return redirect(url_for("ticket_print", ref=b1["ref"]))
+        return render_template("return.html", **_ret_ctx(a, b, la, lb, o, d, counter))
+
+    @app.route("/staff/return/<int:ta>/<int:tb>", methods=["GET", "POST"])
+    @staff("cashier")
+    def sell_return(ta, tb): return _return_book(ta, tb, True)
+
+    @app.route("/return/<int:ta>/<int:tb>", methods=["GET", "POST"])
+    def return_book(ta, tb): return _return_book(ta, tb, False)
 
     @app.route("/book/<int:tid>", methods=["POST"])
     def book(tid):
@@ -782,7 +848,14 @@ def create_app(path=None):
             for r_ in q("SELECT DISTINCT p.name FROM pickups p JOIN routes r ON r.id=p.route_id WHERE p.active=1 AND r.active=1 AND COALESCE(p.fare,0)>0"): pl.setdefault(r_["name"].strip().lower(), r_["name"].strip())
             co, cd, cday = request.args.get("cfrom", ""), request.args.get("cto", ""), request.args.get("cdate", "")
             conns = C.find_connections(co, cd, cday, 10, counter=True) if (co and cd) else []
-            return render_template("sell_pick.html", rows=rows, places=sorted(pl.values()), co=co, cd=cd, cday=cday, conns=conns, csearched=bool(co and cd))
+            ro, rd_, rday = request.args.get("rfrom", ""), request.args.get("rto", ""), request.args.get("rdate", "")
+            rets = []
+            if ro and rd_:
+                for r_ in q("""SELECT t.*, r.origin, r.dest, b.reg FROM trips t JOIN routes r ON r.id=t.route_id JOIN buses b ON b.id=t.bus_id WHERE t.status='open' AND t.dep_at>=? AND (?='' OR substr(t.dep_at,1,10)=?) ORDER BY t.dep_at LIMIT 300""", (datetime.now().strftime("%Y-%m-%d %H:%M"), rday, rday)):
+                    x = dict(r_); lg = C.find_leg(C.route_seq(x), ro, rd_)
+                    if lg: x["lg"] = lg; rets.append(x)
+                    if len(rets) >= 15: break
+            return render_template("sell_pick.html", rets=rets, ro=ro, rd_=rd_, rday=rday, rsearched=bool(ro and rd_), rows=rows, places=sorted(pl.values()), co=co, cd=cd, cday=cday, conns=conns, csearched=bool(co and cd))
         t = C.trip_info(tid) or abort(404)
         if request.method == "POST":
             method = request.form.get("method", "cash")
@@ -835,7 +908,7 @@ def create_app(path=None):
     @staff()
     def manifest(tid):
         t = C.trip_info(tid) or abort(404)
-        rows = q("""SELECT k.*, b.phone, b.ref, b.channel, b.pickup, b.pickup_time, b.drop_name, (SELECT 'Connecting from ' || r0.origin || ' ' || substr(t0.dep_at,12,5) FROM bookings b0 JOIN trips t0 ON t0.id=b0.trip_id JOIN routes r0 ON r0.id=t0.route_id WHERE b0.id=b.link_to) conn_from, (SELECT 'Continues ' || r2.origin || '-' || r2.dest || ' ' || substr(t2.dep_at,12,5) FROM bookings b2 JOIN trips t2 ON t2.id=b2.trip_id JOIN routes r2 ON r2.id=t2.route_id WHERE b2.link_to=b.id) conn_to FROM tickets k JOIN bookings b ON b.id=k.booking_id WHERE k.trip_id=? AND k.status IN ('valid','boarded') ORDER BY (k.seat LIKE 'EX%'), CAST(k.seat AS INTEGER), k.seat""", (tid,))
+        rows = q("""SELECT k.*, b.phone, b.ref, b.channel, b.pickup, b.pickup_time, b.drop_name, (SELECT (CASE WHEN b.link_kind='return' THEN 'Return ticket, went out from ' ELSE 'Connecting from ' END) || r0.origin || ' ' || substr(t0.dep_at,12,5) FROM bookings b0 JOIN trips t0 ON t0.id=b0.trip_id JOIN routes r0 ON r0.id=t0.route_id WHERE b0.id=b.link_to) conn_from, (SELECT (CASE WHEN b.link_kind='return' THEN 'Return bus ' ELSE 'Continues ' END) || r2.origin || '-' || r2.dest || ' ' || substr(t2.dep_at,12,5) FROM bookings b2 JOIN trips t2 ON t2.id=b2.trip_id JOIN routes r2 ON r2.id=t2.route_id WHERE b2.link_to=b.id) conn_to FROM tickets k JOIN bookings b ON b.id=k.booking_id WHERE k.trip_id=? AND k.status IN ('valid','boarded') ORDER BY (k.seat LIKE 'EX%'), CAST(k.seat AS INTEGER), k.seat""", (tid,))
         par = q("SELECT * FROM parcels WHERE trip_id=? AND status<>'delivered'", (tid,))
         return render_template("manifest.html", t=t, rows=rows, par=par)
 

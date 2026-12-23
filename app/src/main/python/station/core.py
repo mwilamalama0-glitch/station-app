@@ -191,6 +191,24 @@ def create_connection(ta, tb, o, d, hub, seats_a, seats_b, names, name, phone, c
     ex("UPDATE bookings SET total=? WHERE id=?", (b1["total"] + b2["total"], b1["id"])); commit()
     return q1("SELECT * FROM bookings WHERE id=?", (b1["id"],)), ""
 
+def create_return(ta, tb, o, d, seats_a, seats_b, names, name, phone, channel, user=""):
+    """Book a going bus and a coming-back bus together (a return ticket) with the return discount."""
+    a, b = trip_info(ta), trip_info(tb)
+    if not a or not b: return None, "Trip not found."
+    la, lb = find_leg(route_seq(a), o, d), find_leg(route_seq(b), d, o)
+    if not la or not lb: return None, "These two buses do not make this return journey."
+    if b["dep_at"] <= a["dep_at"]: return None, "The bus coming back must leave after the bus going."
+    if len([s for s in seats_a if s.strip()]) != len([s for s in seats_b if s.strip()]): return None, "Choose the same number of seats going and coming back."
+    mult = 1 - max(0.0, min(90.0, float(cfg("return_discount", "5") or 0))) / 100
+    b1, e = create_booking(ta, seats_a, names, name, phone, channel, user, pickup_id=la[0][2], drop_id=la[1][2], fare_mult=mult)
+    if e: return None, "Going bus: " + e
+    b2, e = create_booking(tb, seats_b, names, name, phone, channel, user, pickup_id=lb[0][2], drop_id=lb[1][2], fare_mult=mult)
+    if e:
+        cancel_hold(b1["id"]); return None, "Return bus: " + e
+    ex("UPDATE bookings SET link_to=?, link_kind='return', total=0, expires_at=? WHERE id=?", (b1["id"], b1["expires_at"], b2["id"]))
+    ex("UPDATE bookings SET total=?, link_kind='return' WHERE id=?", (b1["total"] + b2["total"], b1["id"])); commit()
+    return q1("SELECT * FROM bookings WHERE id=?", (b1["id"],)), ""
+
 def leg_fare(t, board, drop):
     """Fare for one seat from where the passenger gets on to where they get off. Returns (fare, error)."""
     tf = float(t["fare"]); pts = leg_points(t); board = str(board or ""); drop = str(drop or "")
@@ -348,5 +366,5 @@ def send_ticket_sms(bid):
     lk = q1("SELECT * FROM bookings WHERE link_to=?", (bid,))
     if lk:
         t2 = trip_info(lk["trip_id"]); s2 = ",".join(seatname(r["seat"]) for r in q("SELECT seat FROM tickets WHERE booking_id=? AND status='valid'", (lk["id"],)))
-        nxt = f" THEN {t2['origin']}-{t2['dest']} {t2['dep_at']}, bus {t2['reg']}, seat {s2}."
+        nxt = f" {'RETURN' if lk['link_kind'] == 'return' else 'THEN'} {t2['origin']}-{t2['dest']} {t2['dep_at']}, bus {t2['reg']}, seat {s2}."
     sms(b["phone"], f"{cfg('company')} ticket {b['ref']}: {t['origin']}-{t['dest']} {t['dep_at']}, bus {t['reg']}, seat {seats}. Show this SMS at the gate.{nxt}{(' Pick-up: ' + b['pickup'] + (' ' + b['pickup_time'] if b['pickup_time'] else '') + '.') if b['pickup'] else ''}{(' Get off at ' + b['drop_name'] + '.') if b['drop_name'] else ''} Show: {cfg('public_url').rstrip('/')}/t/{b['ref']}")

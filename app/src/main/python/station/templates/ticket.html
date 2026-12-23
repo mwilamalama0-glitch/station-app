@@ -9,7 +9,7 @@
   <a class="btn ghost" href="{{ url_for('ticket_ics', ref=b.ref) }}">Add to calendar</a>
   <a class="btn gold" href="{{ url_for('track', ref=b.ref) }}">&#128205; Track my bus</a>
 </div>
-{% if others %}<p class="no-print"><b>Connecting journey:</b> you travel on two buses. Your second ticket is below.</p>{% endif %}
+{% if others %}<p class="no-print">{% if b.link_kind == 'return' %}<b>Return ticket:</b> your ticket for the journey back is below.{% else %}<b>Connecting journey:</b> you travel on two buses. Your second ticket is below.{% endif %}</p>{% endif %}
 {% for k in tks %}{{ card(k, t, b) }}{% endfor %}
 {% for ob, ot, otks in others %}{% for k in otks %}{{ card(k, ot, ob) }}{% endfor %}{% endfor %}
 <div class="no-print tkt-tips"><b>Tips</b><ul><li>Press <b>Save ticket (PDF)</b> and keep it in your phone. It works without internet at the station.</li><li>Take a screenshot as a backup. Turn your screen brightness up when showing the QR code.</li><li>Lost the ticket? Use <a href="{{ url_for('find') }}">Find my ticket</a> with your booking number and phone number.</li></ul></div>

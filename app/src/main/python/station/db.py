@@ -32,7 +32,7 @@ DEFAULTS = {
     "tingg_client_id": "", "tingg_api_key": "", "tingg_env": "sandbox", "tingg_client_secret": "", "tingg_service_code": "", "tingg_base": "", "tingg_code_mtn": "", "tingg_code_airtel": "", "tingg_code_zamtel": "",
     "momo_base": "https://sandbox.momodeveloper.mtn.com", "momo_subscription_key": "", "momo_api_user": "", "momo_api_key": "", "momo_env": "sandbox", "momo_currency": "EUR",
     "sms_mode": "outbox", "sms_url": "", "sms_token": "", "sms_sender": "POWERTOOLS",
-    "api_token": "", "online_enabled": "1", "demo_payments": "0", "overbook": "1", "overbook_online": "1", "overbook_max": "0", "warn_left": "5", "through_discount": "10", "connect_min_wait": "90", "connect_max_wait_h": "12", "connect_hubs": "Lusaka, Kapiri Mposhi", "powertools_url": "",
+    "api_token": "", "online_enabled": "1", "demo_payments": "0", "overbook": "1", "overbook_online": "1", "overbook_max": "0", "warn_left": "5", "through_discount": "10", "return_discount": "5", "connect_min_wait": "90", "connect_max_wait_h": "12", "connect_hubs": "Lusaka, Kapiri Mposhi", "powertools_url": "",
     "tts_provider": "", "tts_key": "", "tts_region": "southafricanorth", "tts_voice": "", "tts_daily_cap": "3000",
 }
 
@@ -70,6 +70,7 @@ def init(app):
         if "pickup_id" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN pickup_id INTEGER")
         if "pickup" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN pickup TEXT")
         if "link_to" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN link_to INTEGER")
+        if "link_kind" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN link_kind TEXT")
         if "drop_name" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN drop_name TEXT")
         if "drop_id" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN drop_id INTEGER")
         if "pickup_time" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN pickup_time TEXT")
