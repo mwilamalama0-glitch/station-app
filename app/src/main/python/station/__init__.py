@@ -8,7 +8,8 @@ from . import db as D
 from .db import q, q1, ex, commit, cfg, setcfg
 from . import core as C, gateway as G, chatbot as CB, tts as TTS
 
-VERSION = "1.72"
+from . import i18n as I18N
+VERSION = "1.73"
 PRODUCTION = os.environ.get("STATION_ENV", "").lower() == "production"
 _hits = {}; _hl = threading.Lock()
 def _limited(key, n, secs):
@@ -59,6 +60,19 @@ def create_app(path=None):
         if request.path.startswith(("/staff", "/login", "/pay", "/t/", "/track", "/drive")): r.headers["Cache-Control"] = "no-store"
         return r
 
+    @app.after_request
+    def _lang(r):
+        try:
+            if r.status_code == 200 and r.mimetype == "text/html" and not session.get("u") and not r.direct_passthrough:
+                code = request.cookies.get("lang", "en")
+                if code in I18N.IDX: r.set_data(I18N.translate(r.get_data(as_text=True), code))
+        except Exception: pass
+        return r
+
+    @app.route("/lang/<code>")
+    def set_lang(code):
+        r = redirect(request.referrer or url_for("home")); r.set_cookie("lang", I18N.pick(code), max_age=31536000, samesite="Lax"); return r
+
     @app.before_request
     def _csrf():
         if request.method == "POST" and not request.path.startswith(("/pay/callback", "/api/", "/drive/")):
@@ -94,7 +108,7 @@ def create_app(path=None):
 
     @app.context_processor
     def _ctx():
-        return dict(tts_on=TTS.enabled, voice_towns=voice_towns, story_towns=story_towns, csrf_token=csrf, cfg=cfg, me=session.get("u"), role=session.get("role"), VERSION=VERSION, money=lambda x: f"{cfg('currency','K')}{(x or 0):,.2f}",
+        return dict(LANGS=I18N.LANGS, lang=request.cookies.get('lang','en'), tts_on=TTS.enabled, voice_towns=voice_towns, story_towns=story_towns, csrf_token=csrf, cfg=cfg, me=session.get("u"), role=session.get("role"), VERSION=VERSION, money=lambda x: f"{cfg('currency','K')}{(x or 0):,.2f}",
                     tingg_on=lambda: True, tingg_logo=os.path.exists(os.path.join(app.static_folder, "tingg-logo.png")),
                     dep_date=lambda s: datetime.strptime(s[:10], "%Y-%m-%d").strftime("%a %d %b %Y"),
                     dmy=lambda s: (datetime.strptime(s[:10], "%Y-%m-%d").strftime("%d/%m/%Y") + (" " + s[11:16] if len(s) > 10 else "")) if s else "")

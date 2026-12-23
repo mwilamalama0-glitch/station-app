@@ -113,3 +113,5 @@ addEventListener("appinstalled",function(){if(b)b.hidden=true});
 })();
 
 try{if(window.PT&&PT.connect){var x=document.querySelectorAll('.appsrv');for(var i=0;i<x.length;i++)x[i].classList.add('inapp')}}catch(e){}
+
+function PTmode(){var b=document.body;b.classList.toggle('lm');document.cookie='mode='+(b.classList.contains('lm')?'light':'dark')+';path=/;max-age=31536000;samesite=lax'}
