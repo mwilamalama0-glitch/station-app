@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, 
 """
 
 DEFAULTS = {
+    "theme": "night",
     "company": "Power Tools Logistics", "motto": "Culture of Continuous Improvement", "station": "Intercity Bus Station", "counter_cash": "1", "pay_later": "1", "pay_later_cutoff_min": "60", "pay_later_max": "2", "station_lat": "", "station_lng": "",
     "currency": "K", "hold_minutes": "10", "max_seats": "6", "refund_pct": "90", "refund_cutoff_hours": "2",
     "gateway": "test", "public_url": "http://localhost:5100",

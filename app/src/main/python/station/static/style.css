@@ -565,3 +565,68 @@ body:has(.lockup) .top .brand .motto,body:has(.lockup) .foot .fmot{display:none}
 .lk-name:after{width:92%;height:5px;box-shadow:0 9px 0 0 rgba(245,184,0,.9)}
 .emb-ring{animation:none}
 .top .brand .bn{font-style:italic}
+/* v1.71 Night theme (settings: Look and feel) */
+body.nt{--y:#4b12ff;--yd:#3a0ccc;--k:#0d0d10;--g:#16161a;--line:#2c2c34;--ok:#3ddc84;--bad:#ff6b6b;background:#0d0d10!important;color:#f1f1f5}
+body.nt .bgfx,body.nt .heromotto{display:none!important}
+body.nt .wrap{padding-bottom:96px}
+body.nt .top,body.glass.nt .top{background:#0d0d10!important;border-bottom:1px solid #1f1f26;box-shadow:none}
+body.nt .top .brand,body.nt .top a{color:#f1f1f5!important}
+body.nt .top a:hover,body.nt .top a.on{background:#2a1a8a!important;color:#fff!important}
+body.nt .navt{background:#4b12ff!important;color:#fff!important}
+body.nt .card,body.nt .res,body.nt .filters,body.glass.nt .card,body.glass.nt .res,body.glass.nt .filters{background:#1a1a1f!important;border:1px solid #2c2c34!important;border-radius:24px!important;color:#f1f1f5!important;box-shadow:none!important;backdrop-filter:none}
+body.nt .card-h,body.glass.nt .card-h{background:transparent!important;border-bottom:1px solid #2c2c34!important}
+body.nt h1,body.nt h2,body.nt h3,body.glass.nt h1,body.nt .card-h h2{color:#fff!important;text-shadow:none!important}
+body.nt .muted,body.nt .small.muted,body.glass.nt .muted{color:#9a9aa8!important}
+body.nt th{background:#23232a!important;color:#c9c9d6!important}
+body.nt td{border-color:#2c2c34!important;color:#f1f1f5}
+body.nt input,body.nt select,body.nt textarea,body.glass.nt input,body.glass.nt select,body.glass.nt textarea{background:#26262d!important;color:#fff!important;border:1px solid #34343e!important;border-radius:14px!important}
+body.nt label{color:#b9b9c6}
+body.nt .btn{background:#4b12ff!important;color:#fff!important;border-radius:16px;box-shadow:none}
+body.nt .btn.ghost,body.nt .btn.sm.ghost{background:#26262d!important;color:#fff!important;border:1px solid #34343e}
+body.nt .btn.bad{background:#c0392b!important}
+body.nt a{color:#9a86ff}
+body.nt .top a,body.nt .btn,body.nt .btab a{color:inherit}
+body.nt .btn{color:#fff!important}
+body.nt .flash{background:#23232a;color:#f1f1f5;border:1px solid #34343e}
+body.nt .foot,body.nt .foot b,body.glass.nt .foot,body.glass.nt .foot b{color:#8a8a98!important}
+body.nt .foot i{background:#2c2c34}
+body.nt .hero{background:transparent!important;padding-top:8px}
+body.nt .hero h1,body.glass.nt .hero h1{color:#fff!important}body.nt .hero h1 em,body.glass.nt .hero h1 em{color:#9a86ff!important}
+body.nt .hero p,body.glass.nt .hero p{color:#b9b9c6!important;text-shadow:none}
+body.nt .tick span{color:#b9b9c6}
+body.nt .lockup{background:linear-gradient(135deg,#2a0fb8,#4b12ff)!important;border:0;box-shadow:0 18px 44px rgba(75,18,255,.35);border-radius:28px}
+body.nt .lockup:after{display:none}
+body.nt .lk-name{color:#fff;-webkit-text-stroke:0;text-shadow:none;animation:none}
+body.nt .lk-name:after{background:#fff;box-shadow:0 9px 0 0 rgba(255,255,255,.45)}
+body.nt .lk-motto{color:#e3dcff}body.nt .lk-motto i{background:linear-gradient(90deg,transparent,#fff)}
+body.nt .lk-emb{filter:none}
+body.nt .pk-b,body.nt .pm-b,body.glass.nt .pk-b,body.glass.nt .pm-b{background:#26262d!important;color:#f1f1f5!important;border-color:#34343e!important}
+body.nt .pk input:checked+.pk-b,body.nt .pm input:checked+.pm-b{background:#4b12ff!important;color:#fff!important;border-color:#4b12ff!important}
+body.nt .tkt{background:#1a1a1f!important;color:#f1f1f5!important;border-color:#2c2c34!important}
+body.nt .vz,body.nt #vz{background:#4b12ff!important;color:#fff!important}
+.btab{display:none}
+@media (max-width:700px){
+body.nt .btab{display:flex;position:fixed;left:12px;right:12px;bottom:12px;z-index:50;background:#fff;border-radius:26px;padding:8px 6px;box-shadow:0 10px 34px rgba(0,0,0,.55);justify-content:space-around}
+body.nt .btab a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;text-decoration:none;color:#55555f!important;font-size:11px;font-weight:600;padding:6px 2px;border-radius:18px}
+body.nt .btab a svg{width:22px;height:22px}
+body.nt .btab a.on{color:#4b12ff!important}
+body.nt .btab a.on svg{background:#ece7ff;border-radius:50%;padding:7px;width:34px;height:34px;margin-top:-18px;box-shadow:0 4px 12px rgba(75,18,255,.3)}
+body.nt .vz{bottom:96px!important}
+}
+body.nt,body.nt input,body.nt select,body.nt textarea,body.nt button,body.nt .btn{font-family:"Poppins",system-ui,-apple-system,"Segoe UI",sans-serif!important}
+body.nt h1,body.nt h2,body.nt .card-h h2{font-weight:600;letter-spacing:-.01em}
+body.nt .btn{font-weight:600;letter-spacing:0}
+body.nt .sbar,body.glass.nt .sbar{background:#1a1a1f!important;border:1px solid #2c2c34!important;box-shadow:none!important;border-radius:26px}
+body.nt .sbar .sf{border-right-color:#2c2c34}
+body.nt .sbar label,body.nt .sbar .sf label{color:#9a9aa8}
+body.nt .sbar select,body.nt .sbar input{background:#26262d!important;color:#fff!important}
+body.nt .top{border-bottom:1px solid #1f1f26!important}
+body.nt .cb{background:#4b12ff;color:#fff;border-color:#0d0d10}
+@media (max-width:700px){body.nt .cb{bottom:96px}body.nt .cbt{bottom:104px}body.nt .vz{bottom:164px!important}body.nt .cbp{bottom:160px;height:min(520px,calc(100vh - 190px))}body.nt .vzp{bottom:228px}}
+body.nt .sbar select,body.nt .sbar input,body.nt .sbar .ddb,body.nt .sbar .ddb .lbl,body.glass.nt .sbar .ddb{color:#fff!important;background:#26262d!important;border-color:#34343e!important}
+body.nt .ddb{background:#26262d!important;color:#fff!important;border-color:#34343e!important}
+body.nt .ddl{background:#1f1f26!important;color:#fff!important;border-color:#34343e!important}
+body.nt .kpi{background:#1a1a1f!important;border:1px solid #2c2c34!important;color:#f1f1f5!important;box-shadow:none!important;border-radius:22px!important}
+body.nt .kpi .v{color:#fff!important}body.nt .kpi .l{color:#9a9aa8!important}
+body.nt .ic-b{background:#4b12ff!important;color:#fff!important;box-shadow:none!important}
+body.nt .card-h h2:before,body.nt .card-h h2 i{background:#4b12ff!important}
