@@ -411,3 +411,47 @@ def send_ticket_sms(bid):
         t2 = trip_info(lk["trip_id"]); s2 = ",".join(seatname(r["seat"]) for r in q("SELECT seat FROM tickets WHERE booking_id=? AND status='valid'", (lk["id"],)))
         nxt = f" {'RETURN' if lk['link_kind'] == 'return' else 'THEN'} {t2['origin']}-{t2['dest']} {t2['dep_at']}, bus {t2['reg']}, seat {s2}."
     sms(b["phone"], f"{cfg('company')} ticket {b['ref']}: {t['origin']}-{t['dest']} {t['dep_at']}, bus {t['reg']}, seat {seats}. Show this SMS at the gate.{nxt}{(' Pick-up: ' + b['pickup'] + (' ' + b['pickup_time'] if b['pickup_time'] else '') + '.') if b['pickup'] else ''}{(' Get off at ' + b['drop_name'] + '.') if b['drop_name'] else ''} Show: {cfg('public_url').rstrip('/')}/t/{b['ref']}")
+
+
+# ---------------- parcels and courier ----------------
+PARCEL_STATUS = [("received", "Received at the station"), ("loaded", "Loaded on the bus"), ("in_transit", "On the way"), ("arrived", "Arrived, ready for collection"),
+                 ("out", "Out for delivery"), ("delivered", "Delivered"), ("returned", "Returned to the sender")]
+PSTAT = dict(PARCEL_STATUS)
+
+def parcel_levels():
+    out = []
+    for part in (cfg("parcel_levels", "Standard=1") or "Standard=1").split(","):
+        if not part.strip(): continue
+        n, _, m = part.partition("=")
+        try: out.append((n.strip(), float(m or 1)))
+        except ValueError: out.append((n.strip(), 1.0))
+    return out or [("Standard", 1.0)]
+
+def parcel_quote(weight, level):
+    mult = dict(parcel_levels()).get(level, 1.0)
+    try: w = max(0.0, float(weight or 0))
+    except ValueError: w = 0.0
+    return round((float(cfg("parcel_base", "30") or 0) + float(cfg("parcel_per_kg", "8") or 0) * w) * mult, 2)
+
+def parcel_link(code): return cfg("public_url").rstrip("/") + "/parcel/" + code
+
+def parcel_event(pid, status, place="", note="", by=""):
+    """Record a step in a parcel's journey, update its status and tell the receiver (and sender when it is delivered or returned)."""
+    p = q1("SELECT * FROM parcels WHERE id=?", (pid,))
+    if not p or status not in PSTAT: return None
+    ex("INSERT INTO parcel_events(parcel_id,status,place,note,by_user,at) VALUES (?,?,?,?,?,?)", (pid, status, (place or "")[:80], (note or "")[:200], by, NOW()))
+    ex("UPDATE parcels SET status=?, place=? WHERE id=?", (status, (place or "")[:80], pid))
+    if status == "delivered": ex("UPDATE parcels SET delivered_at=? WHERE id=?", (NOW(), pid))
+    commit()
+    co, link = cfg("company"), parcel_link(p["code"]); where = f" at {place}" if place else ""
+    t = trip_info(p["trip_id"]) if p["trip_id"] else None
+    msg_r = {"loaded": f"{co}: your parcel {p['code']} is loaded on the {t['origin']}-{t['dest']} bus of {t['dep_at']}. Track: {link}" if t else f"{co}: your parcel {p['code']} is loaded on the bus. Track: {link}",
+             "in_transit": f"{co}: your parcel {p['code']} is on the way. Track: {link}",
+             "arrived": f"{co}: your parcel {p['code']} has arrived{where}. Collect it with code {p['pin']} and your ID. Track: {link}",
+             "out": f"{co}: your parcel {p['code']} is out for delivery. Collection code {p['pin']}. Track: {link}",
+             "delivered": f"{co}: parcel {p['code']} was delivered. Thank you.",
+             "returned": f"{co}: parcel {p['code']} is being returned to the sender."}.get(status)
+    if msg_r and p["receiver_phone"]: sms(p["receiver_phone"], msg_r)
+    if status in ("delivered", "returned") and p["sender_phone"]:
+        sms(p["sender_phone"], f"{co}: parcel {p['code']} to {p['receiver']} was {'delivered' if status == 'delivered' else 'returned to you'}.")
+    return p

@@ -8,7 +8,7 @@ from . import db as D
 from .db import q, q1, ex, commit, cfg, setcfg
 from . import core as C, gateway as G, chatbot as CB, tts as TTS
 
-VERSION = "1.68"
+VERSION = "1.69"
 PRODUCTION = os.environ.get("STATION_ENV", "").lower() == "production"
 _hits = {}; _hl = threading.Lock()
 def _limited(key, n, secs):
@@ -1066,23 +1066,63 @@ def create_app(path=None):
             f = request.form; a = f.get("act")
             if a == "new":
                 try:
-                    ex("INSERT INTO parcels(code,kind,trip_id,sender,sender_phone,receiver,receiver_phone,descr,weight,fee,pay_method,created_at,by_user) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                       ("P" + C.code(7), f["kind"], f.get("trip_id") or None, f["sender"], C.norm_phone(f["sender_phone"]), f["receiver"], C.norm_phone(f["receiver_phone"]), f["descr"], float(f.get("weight") or 0), float(f.get("fee") or 0), ("cash" if f.get("pay_method") == "cash" and cfg("counter_cash") != "0" else "tingg"), C.NOW(), session["u"]))
-                    commit(); p = q1("SELECT * FROM parcels ORDER BY id DESC"); C.sms(p["receiver_phone"], f"{cfg('company')}: a {p['kind']} ({p['code']}) for you is on its way from {p['sender']}.")
-                    return redirect(url_for("parcel_print", code=p["code"]))
+                    level = f.get("level") if f.get("level") in dict(C.parcel_levels()) else C.parcel_levels()[0][0]
+                    code = "PX" + C.code(8); pin = "".join(secrets.choice("0123456789") for _ in range(4))
+                    tr = C.trip_info(int(f["trip_id"])) if f.get("trip_id") else None
+                    fee = float(f.get("fee") or 0) or C.parcel_quote(f.get("weight"), level)
+                    pid = ex("INSERT INTO parcels(code,kind,trip_id,sender,sender_phone,receiver,receiver_phone,descr,weight,fee,pay_method,created_at,by_user,level,origin,dest,pin) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                             (code, f["kind"], f.get("trip_id") or None, f["sender"], C.norm_phone(f["sender_phone"]), f["receiver"], C.norm_phone(f["receiver_phone"]), f["descr"], float(f.get("weight") or 0), fee,
+                              ("cash" if f.get("pay_method") == "cash" and cfg("counter_cash") != "0" else "tingg"), C.NOW(), session["u"], level,
+                              (f.get("origin") or (tr["origin"] if tr else "") or cfg("station", "")).strip(), (f.get("dest") or (tr["dest"] if tr else "")).strip(), pin))
+                    ex("INSERT INTO parcel_events(parcel_id,status,place,note,by_user,at) VALUES (?,?,?,?,?,?)", (pid, "received", cfg("station", ""), "", session["u"], C.NOW())); commit()
+                    p = q1("SELECT * FROM parcels WHERE id=?", (pid,)); link = C.parcel_link(code)
+                    C.sms(p["receiver_phone"], f"{cfg('company')}: a {p['kind']} for you ({code}) is on its way from {p['sender']}. Collection code {pin}. Track: {link}")
+                    if p["sender_phone"]: C.sms(p["sender_phone"], f"{cfg('company')}: we received your {p['kind']} for {p['receiver']}. Tracking number {code}. Track: {link}")
+                    return redirect(url_for("parcel_print", code=code))
                 except Exception as e: get_dbrollback(); flash("Could not save: " + str(e)[:100], "err")
-            elif a == "status" and f["status"] in ("received", "loaded", "delivered"):
-                ex("UPDATE parcels SET status=? WHERE id=?", (f["status"], f["id"])); commit()
-                if f["status"] == "delivered": C.audit(session["u"], "parcel delivered " + f["id"])
+            elif a == "bulk" and f.get("trip_id") and f.get("status") in C.PSTAT:
+                n = 0
+                for p in q("SELECT id FROM parcels WHERE trip_id=? AND status NOT IN ('delivered','returned')", (f["trip_id"],)): C.parcel_event(p["id"], f["status"], f.get("place", ""), "", session["u"]); n += 1
+                flash(f"{n} parcel(s) updated to: {C.PSTAT[f['status']]}.", "ok")
             return redirect(url_for("parcels"))
-        trips_ = q("""SELECT t.id,t.dep_at,r.origin,r.dest,b.reg FROM trips t JOIN routes r ON r.id=t.route_id JOIN buses b ON b.id=t.bus_id WHERE t.status IN ('open','closed') AND t.dep_at>=? ORDER BY t.dep_at LIMIT 40""", (datetime.now().strftime("%Y-%m-%d %H:%M"),))
-        s = request.args.get("s", "").strip(); like = f"%{s}%"
-        rows = q("SELECT * FROM parcels WHERE (?='' OR code LIKE ? OR sender LIKE ? OR receiver LIKE ? OR receiver_phone LIKE ?) ORDER BY id DESC LIMIT 60", (s, like.upper(), like, like, like))
-        return render_template("parcels.html", rows=rows, trips=trips_, s=s)
+        trips_ = q("""SELECT t.id,t.dep_at,r.origin,r.dest,b.reg FROM trips t JOIN routes r ON r.id=t.route_id JOIN buses b ON b.id=t.bus_id WHERE t.status IN ('open','closed') AND t.dep_at>=? ORDER BY t.dep_at LIMIT 40""", ((datetime.now() - timedelta(days=2)).strftime("%Y-%m-%d %H:%M"),))
+        s = request.args.get("s", "").strip(); like = f"%{s}%"; st_ = request.args.get("st", "")
+        rows = q("SELECT * FROM parcels WHERE (?='' OR code LIKE ? OR sender LIKE ? OR receiver LIKE ? OR receiver_phone LIKE ?) AND (?='' OR status=?) ORDER BY id DESC LIMIT 80", (s, like.upper(), like, like, like, st_, st_))
+        counts = {r["status"]: r["n"] for r in q("SELECT status, COUNT(*) n FROM parcels GROUP BY status")}
+        return render_template("parcels.html", rows=rows, trips=trips_, s=s, st=st_, counts=counts, levels=C.parcel_levels(), pstat=C.PARCEL_STATUS, base=float(cfg("parcel_base", "30") or 0), perkg=float(cfg("parcel_per_kg", "8") or 0))
 
     @app.route("/staff/parcel/<code>")
     @staff()
-    def parcel_print(code): return render_template("parcel_print.html", p=q1("SELECT * FROM parcels WHERE code=?", (code,)) or abort(404))
+    def parcel_print(code): return render_template("parcel_print.html", p=q1("SELECT * FROM parcels WHERE code=?", (code,)) or abort(404), link=C.parcel_link(code))
+
+    @app.route("/staff/parcel/<code>/manage", methods=["GET", "POST"])
+    @staff("cashier")
+    def parcel_manage(code):
+        p = q1("SELECT * FROM parcels WHERE code=?", (code,)) or abort(404)
+        if request.method == "POST":
+            f = request.form; a = f.get("act")
+            if a == "status" and f.get("status") in C.PSTAT:
+                if f["status"] == "delivered":
+                    if (f.get("pin", "").strip() != (p["pin"] or "")) and not f.get("override"):
+                        flash("The collection code does not match. Ask the receiver for the code in their SMS, or tick that you checked their ID.", "err"); return redirect(url_for("parcel_manage", code=code))
+                    C.audit(session["u"], f"parcel {code} delivered" + (" (ID checked, no code)" if f.get("override") and f.get("pin", "").strip() != (p["pin"] or "") else ""))
+                C.parcel_event(p["id"], f["status"], f.get("place", ""), f.get("note", ""), session["u"]); flash("Updated and the receiver was told by SMS.", "ok")
+            elif a == "resend": C.sms(p["receiver_phone"], f"{cfg('company')}: your parcel {code} is {C.PSTAT.get(p['status'], p['status']).lower()}. Collection code {p['pin']}. Track: {C.parcel_link(code)}"); flash("SMS sent.", "ok")
+            elif a == "trip": ex("UPDATE parcels SET trip_id=? WHERE id=?", (f.get("trip_id") or None, p["id"])); commit(); flash("Bus changed.", "ok")
+            return redirect(url_for("parcel_manage", code=code))
+        trips_ = q("""SELECT t.id,t.dep_at,r.origin,r.dest,b.reg FROM trips t JOIN routes r ON r.id=t.route_id JOIN buses b ON b.id=t.bus_id WHERE t.status IN ('open','closed') AND t.dep_at>=? ORDER BY t.dep_at LIMIT 40""", ((datetime.now() - timedelta(days=2)).strftime("%Y-%m-%d %H:%M"),))
+        return render_template("parcel_manage.html", p=p, t=C.trip_info(p["trip_id"]) if p["trip_id"] else None, ev=q("SELECT * FROM parcel_events WHERE parcel_id=? ORDER BY id DESC", (p["id"],)), pstat=C.PARCEL_STATUS, trips=trips_, link=C.parcel_link(code))
+
+    @app.route("/parcel", methods=["GET", "POST"])
+    @app.route("/parcel/<code>")
+    def parcel_track(code=""):
+        code = (code or request.values.get("c", "")).strip().upper().replace(" ", "")
+        p = ev = t = None
+        if code:
+            if _limited("ptrack:" + (request.remote_addr or "?"), 30, 600): return render_template("msg.html", title="Too many searches", msg="Please wait a few minutes and try again."), 429
+            p = q1("SELECT * FROM parcels WHERE code=?", (code,))
+            if p: ev = q("SELECT * FROM parcel_events WHERE parcel_id=? ORDER BY id DESC", (p["id"],)); t = C.trip_info(p["trip_id"]) if p["trip_id"] else None
+        return render_template("parcel_track.html", code=code, p=p, ev=ev, t=t, pstat=C.PARCEL_STATUS, searched=bool(code))
 
     @app.route("/staff/reports")
     @staff("cashier")
