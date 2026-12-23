@@ -545,3 +545,17 @@ body:has(.lockup) .top .brand .motto,body:has(.lockup) .foot .fmot{display:none}
 
 /* connecting journeys */
 .cn{display:flex;gap:14px;justify-content:space-between;align-items:center;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}.cn:last-child{border-bottom:0}.cn-r{text-align:right}.cn-r b{font-size:20px}
+
+/* phone: compact top bar that opens as a drop-down menu */
+.navt{display:none}
+.appsrv{display:none!important}.top>a.appsrv.inapp{display:inline-flex!important}
+@media(max-width:760px){
+ .top,body.glass .top{position:static!important;margin:0!important;max-width:none!important;border-radius:0!important;padding:8px 12px!important;gap:6px!important}
+ .top .brand{margin-right:0!important;flex:1;min-width:0}.top .brand .motto{display:none!important}
+ .navt{display:inline-flex;align-items:center;gap:6px;background:var(--y);color:#111;border:0;border-radius:999px;padding:8px 14px;font-weight:800;font-size:14px;cursor:pointer}
+ .top>a:not(.brand),.top>.sp{display:none!important}
+ .top.open>a:not(.brand){display:flex!important;width:100%;padding:11px 12px!important;border-top:1px solid rgba(255,255,255,.08);border-radius:8px!important}
+ .top.open>a.appsrv:not(.inapp){display:none!important}
+ .top:not(.open)>a.appsrv.inapp{display:none!important}
+ .top.open>a.appsrv.inapp{display:flex!important}
+}

@@ -111,3 +111,5 @@ addEventListener("beforeinstallprompt",function(e){e.preventDefault();ev=e;if(b)
 if(b)b.addEventListener("click",function(){if(!ev)return;ev.prompt();ev.userChoice.finally(function(){ev=null;b.hidden=true})});
 addEventListener("appinstalled",function(){if(b)b.hidden=true});
 })();
+
+try{if(window.PT&&PT.connect){var x=document.querySelectorAll('.appsrv');for(var i=0;i<x.length;i++)x[i].classList.add('inapp')}}catch(e){}

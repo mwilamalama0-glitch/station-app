@@ -72,22 +72,7 @@ public class MainActivity extends AppCompatActivity {
         swipe.setOnChildScrollUpCallback((parent, child) -> web.getScrollY() > 0);
         root.addView(swipe, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
-        TextView fab = new TextView(this);
-        fab.setText("\u2630  Menu");
-        fab.setTextColor(Color.BLACK);
-        fab.setTextSize(15);
-        fab.setTypeface(null, android.graphics.Typeface.BOLD);
-        fab.setPadding(44, 28, 44, 28);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor("#F5C400"));
-        bg.setCornerRadius(100);
-        bg.setStroke(3, Color.BLACK);
-        fab.setBackground(bg);
-        fab.setElevation(12);
-        fab.setOnClickListener(v -> showMenu());
-        FrameLayout.LayoutParams fl = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM | Gravity.END);
-        fl.setMargins(0, 0, 36, 48);
-        root.addView(fab, fl);
+
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(100);
         bar.setVisibility(View.GONE);
@@ -212,53 +197,6 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private String base() { return server().isEmpty() ? LOCAL : server(); }
-
-    /** Pull-up menu with every part of the system. */
-    private void showMenu() {
-        final String[][] items = {
-            {"PASSENGER", ""},
-            {"Book a ticket", "/"},
-            {"Buses loading now", "/lineup"},
-            {"Find my ticket", "/find"},
-            {"STAFF", ""},
-            {"Staff login", "/login"},
-            {"Dashboard", "/staff/"},
-            {"Sell ticket", "/staff/sell"},
-            {"Seat plans", "/staff/seats"},
-            {"Boarding", "/staff/board"},
-            {"Bookings and refunds", "/staff/bookings"},
-            {"Luggage and parcels", "/staff/parcels"},
-            {"Trips", "/staff/trips"},
-            {"Bus line-up", "/staff/lineup"},
-            {"Bus tracking", "/staff/gps"},
-            {"Reports", "/staff/reports"},
-            {"QR codes", "/staff/qr"},
-            {"Routes and buses", "/staff/setup"},
-            {"Route stations", "/staff/pickups"},
-            {"SMS", "/staff/sms"},
-            {"Settings", "/staff/settings"},
-            {"Sign out", "/logout"},
-            {"APP", ""},
-            {"Reload page", "#reload"},
-            {"Change server address", "#server"},
-            {"Simple demo page", "#demo"}
-        };
-        String[] labels = new String[items.length];
-        for (int i = 0; i < items.length; i++) labels[i] = items[i][1].isEmpty() ? "\u2014 " + items[i][0] + " \u2014" : items[i][0];
-        AlertDialog d = new AlertDialog.Builder(this)
-            .setTitle("Powertools menu")
-            .setItems(labels, (dlg, which) -> {
-                String t = items[which][1];
-                if (t.isEmpty()) return;
-                if (t.equals("#reload")) web.reload();
-                else if (t.equals("#server")) askServer(false);
-                else if (t.equals("#demo")) web.loadUrl(DEMO);
-                else web.loadUrl(base() + t);
-            })
-            .create();
-        d.getWindow().setGravity(Gravity.BOTTOM);
-        d.show();
-    }
 
     private String server() {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
