@@ -102,7 +102,7 @@ public class MainActivity extends AppCompatActivity {
                     showingError = true;
                     bar.setVisibility(View.GONE);
                     new AlertDialog.Builder(MainActivity.this)
-                            .setTitle("Cannot reach Station")
+                            .setTitle("Cannot reach Powertools")
                             .setMessage("Check that the phone has internet and that this address is right:\n\n" + server())
                             .setPositiveButton("Try again", (d, w) -> web.loadUrl(server()))
                             .setNeutralButton("Change address", (d, w) -> askServer(false))
@@ -165,8 +165,8 @@ public class MainActivity extends AppCompatActivity {
         input.setText(server());
         input.setSelection(input.getText().length());
         AlertDialog.Builder b = new AlertDialog.Builder(this)
-                .setTitle(first ? "Welcome. Enter the Station address" : "Change server address")
-                .setMessage("Type the web address of the Station system, for example the address you use in the phone browser.")
+                .setTitle(first ? "Welcome. Enter the Powertools address" : "Change server address")
+                .setMessage("Type the web address of the Powertools station system, for example the address you use in the phone browser.")
                 .setView(input)
                 .setCancelable(!first)
                 .setPositiveButton("Save", (d, w) -> {
