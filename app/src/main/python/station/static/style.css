@@ -822,3 +822,18 @@ body.nt .tkt.tkt-vin,body.nt.lm .tkt.tkt-vin{background:#fbf1d3!important;color:
 @media(orientation:landscape) and (max-height:480px){.wl-hero{margin:0 0 4px}.wl-hero .emb{width:64px;height:64px}.wl-ok{margin:4px auto}.wl-img{display:none}.wl-langs{grid-template-columns:repeat(4,1fr)}}
 .wl-steps{display:flex;flex-direction:column}.wl-s.on{margin:auto 0;width:100%}.wl-hero{margin-top:0}.wl-ok{margin-top:0}
 body.lm .wl-dots i.on,.wl-dots i.on{background:#f5b800}
+/* v1.81 full-bleed scene banners that fit every screen */
+.pgb.sc{position:relative;display:block;padding:0;min-height:0;aspect-ratio:16/6.4;min-height:150px;max-height:250px;border:0;isolation:isolate;background:#17171b}
+.pgb.sc .pgb-i{position:absolute;inset:0;max-width:none;height:100%;width:100%;flex:none;z-index:0}
+.pgb.sc .pgb-i img{width:100%;height:100%;object-fit:cover;object-position:right center;border-radius:0}
+.pgb.sc::before{content:"";position:absolute;inset:0;z-index:1;background:linear-gradient(90deg,rgba(10,10,12,.78) 0,rgba(10,10,12,.55) 38%,rgba(10,10,12,0) 72%)}
+.pgb.sc .pgb-t{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;justify-content:center;max-width:62%;padding:14px 8px 14px 20px}
+.pgb.sc .pgb-h,body.nt.lm .pgb.sc .pgb-h{color:#fff;text-shadow:0 2px 10px rgba(0,0,0,.35)}
+.pgb.sc .pgb-t p,body.nt.lm .pgb.sc .pgb-t p{color:#f1f1f5;text-shadow:0 1px 6px rgba(0,0,0,.4)}
+.pgb.sc.pgb-ticket-bg::before{display:none}
+@media(max-width:420px){.pgb.sc{aspect-ratio:16/8;min-height:150px}.pgb.sc .pgb-t{max-width:66%;padding-left:16px}.pgb-h{font-size:clamp(18px,5.6vw,26px)}.pgb.sc .pgb-t p{font-size:13px}}
+@media(max-width:340px){.pgb.sc .pgb-t{max-width:72%}.pgb.sc::before{background:linear-gradient(90deg,rgba(10,10,12,.85) 0,rgba(10,10,12,.6) 55%,rgba(10,10,12,0) 90%)}}
+@media(min-width:900px){.pgb.sc{aspect-ratio:16/5;max-height:260px}}
+/* the other banner pictures: bigger, never squashed */
+.pgb:not(.sc) .pgb-i{min-width:0}.pgb:not(.sc) .pgb-i img{object-fit:contain;object-position:right bottom}
+@media(max-width:380px){.pgb:not(.sc){flex-wrap:nowrap;padding-left:14px}.pgb:not(.sc) .pgb-i{flex-basis:42%;height:96px}}
