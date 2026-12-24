@@ -854,3 +854,4 @@ body.nt .cbp .cbm a{color:#161616;font-weight:600}
 .hero-img.slides{position:relative;border-radius:22px;overflow:hidden;aspect-ratio:16/8;min-height:120px;align-self:center}
 .hero-img.slides img.sl-i{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1.4s ease;object-fit:cover}.hero-img.slides img.sl-i.on{opacity:1}
 @media(max-width:420px){.pgb.sc .pgb-t{max-width:58%}}
+.pgb-i.slides img.sl-i.ph,.hero-img.slides img.sl-i.ph{object-position:78% 36%}

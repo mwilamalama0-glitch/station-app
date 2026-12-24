@@ -9,17 +9,27 @@ from .db import q, q1, ex, commit, cfg, setcfg
 from . import core as C, gateway as G, chatbot as CB, tts as TTS
 
 from . import i18n as I18N
-PICS = ("home", "results", "seats", "pay", "ticket", "find", "parcel", "lineup", "track", "login")
-PICNAME = {"home": "Home page", "results": "Search results", "seats": "Choosing seats", "pay": "Payment", "ticket": "Ticket", "find": "Find my ticket", "parcel": "Parcels", "lineup": "Buses loading", "track": "Where is my bus", "login": "Staff sign in"}
+PICS = ("home", "results", "seats", "pay", "ticket", "find", "parcel", "lineup", "track", "login", "promos")
+PICNAME = {"home": "Home page", "results": "Search results", "seats": "Choosing seats", "pay": "Payment", "ticket": "Ticket", "find": "Find my ticket", "parcel": "Parcels", "lineup": "Buses loading", "track": "Where is my bus", "login": "Staff sign in", "promos": "Special offers"}
 PAGEPIC = {"trip": ("seats", "Choose your seat", "Tap a seat on the bus map."), "connect": ("seats", "Choose your seats", "Two buses, one booking."), "return_pick": ("seats", "Choose your return bus", "Going and coming back."), "return_book": ("seats", "Choose your seats", "Going and coming back."),
            "pay": ("pay", "Pay for your trip", "Approve the payment on your phone."), "ticket": ("ticket", "Ticket details", "Show the QR code at the bus door."), "find": ("find", "Find my ticket", "Use your booking number and phone."),
            "ticket_change": ("find", "Change your travel date", "Pick another bus on the same route."), "parcel_track": ("parcel", "Track a parcel", "Type your tracking number."), "lineup_board": ("lineup", "Buses loading now", "Updated every 30 seconds."),
-           "track": ("track", "Where is my bus?", "See your bus on the map."), "login": ("login", "Staff sign in", "For authorised staff only."), "promos_page": ("results", "Special offers", "Save on your next trip.")}
-SLIDES = {"home": ["t_home", "lineup", "ticket"], "results": ["t_results", "lineup", "ticket"], "seats": ["t_seats", "bus_green", "ticket"], "pay": ["t_pay", "ticket", "bus_night"],
-          "find": ["t_find", "bus_night", "lineup"], "parcel": ["t_parcel", "bus_green", "bus_night"], "login": ["t_login", "bus_night"],
-          "ticket": ["ticket", "bus_green", "bus_night"], "lineup": ["lineup", "ticket", "bus_green"], "track": ["track", "track_b", "bus_night"]}
+           "track": ("track", "Where is my bus?", "See your bus on the map."), "login": ("login", "Staff sign in", "For authorised staff only."), "promos_page": ("promos", "Special offers", "Save on your next trip.")}
+PHOTO_SLIDES = {"family"}
+# every page starts on its own picture, then fades through a different set
+SLIDES = {"home": ["station", "lineup", "bus_green", "city"],
+          "results": ["city", "bus_dawn", "lineup", "station"],
+          "seats": ["coach", "bus_dawn", "t_seats", "bus_night"],
+          "pay": ["pay_city", "ticket", "t_pay", "bus_night"],
+          "ticket": ["family", "ticket", "bus_green", "bus_night"],
+          "find": ["t_find", "bus_dawn", "city", "bus_night"],
+          "parcel": ["parcel_van", "t_parcel", "bus_green", "lineup"],
+          "lineup": ["lineup", "station", "bus_dawn", "city"],
+          "track": ["track", "track_b", "bus_night", "city"],
+          "login": ["t_login", "bus_night", "station"],
+          "promos": ["promo", "city", "ticket", "bus_green"]}
 AMEN = {'wifi': 'Wi-Fi', 'charge': 'Phone charging', 'ac': 'Air conditioning', 'toilet': 'Toilet', 'recline': 'Reclining seats', 'tv': 'TV and music'}
-VERSION = "1.83"
+VERSION = "1.85"
 PRODUCTION = os.environ.get("STATION_ENV", "").lower() == "production"
 _hits = {}; _hl = threading.Lock()
 def _limited(key, n, secs):
@@ -732,8 +742,11 @@ def create_app(path=None):
         if photos:
             for k in photos: items.append('<img class="pic-photo" src="%s?v=%d" alt="" style="object-position:%d%% %d%%">' % (url_for("pic_file", key=k), int(os.path.getmtime(os.path.join(d, k + ".jpg"))), fx, fy))
         else:
-            for n in SLIDES.get(key, [key]): items.append('<img class="pic-ill" src="%s" alt="" loading="lazy">' % url_for("static", filename="img/" + n + ".svg"))
-        on = random.randrange(len(items))
+            pool = SLIDES.get(key, [key])
+            for n in pool:
+                ph = n in PHOTO_SLIDES
+                items.append('<img class="%s" src="%s" alt="" loading="lazy">' % ("pic-ill ph" if ph else "pic-ill", url_for("static", filename="img/" + n + (".jpg" if ph else ".svg"))))
+        on = 0   # always begin on this page's own picture
         return Markup("".join(i.replace('class="pic-', 'class="sl-i%s pic-' % (" on" if n == on else ""), 1) for n, i in enumerate(items)))
     app.jinja_env.globals["pageslides"] = pageslides
     app.jinja_env.globals["pagepic"] = pagepic
