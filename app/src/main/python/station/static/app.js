@@ -131,8 +131,11 @@ var val={dep:function(r){return r.dataset.dep||""},fare:function(r){return parse
 items.sort(function(a,b){var x=val(a),y=val(b);return x<y?-1:x>y?1:0});items.forEach(function(r){list.appendChild(r)})})}
 })();
 (function(){var sb=document.querySelector("form.sbar");if(!sb)return;var rd=sb.querySelector(".sf-rd");if(!rd)return;function t(){var r=sb.querySelector("input[name=via]:checked");rd.style.display=(r&&r.value==="return")?"":"none"}sb.addEventListener("change",t);t()})();
-function PTlang(c){document.cookie='lang='+c+';path=/;max-age=31536000;samesite=lax';location.reload()}
+function PTlang(c){document.cookie='lang='+c+';path=/;max-age=31536000;samesite=lax';try{sessionStorage.setItem('ptstep','1')}catch(e){}location.reload()}
 function PTsetmode(m){document.body.classList.toggle('lm',m==='light');document.cookie='mode='+m+';path=/;max-age=31536000;samesite=lax';PTmarkmode()}
 function PTmarkmode(){var l=document.body.classList.contains('lm');document.querySelectorAll('.wl-m').forEach(function(b){b.classList.toggle('on',(b.dataset.m==='light')===l)})}
-function PTwelcome(){document.cookie='welcome=1;path=/;max-age=31536000;samesite=lax';var w=document.getElementById('welcome');if(w)w.remove();document.body.classList.remove('wl-open')}
-(function(){if(document.getElementById('welcome')){document.body.classList.add('wl-open');PTmarkmode()}})();
+function PTstep(d){var w=document.getElementById('welcome');if(!w)return;var n=(d==='end')?6:(PTcur+d);PTshow(Math.max(0,Math.min(6,n)))}
+var PTcur=0;
+function PTshow(n){var w=document.getElementById('welcome');if(!w)return;PTcur=n;try{sessionStorage.setItem('ptstep',n)}catch(e){}w.querySelectorAll('.wl-s').forEach(function(s){s.classList.toggle('on',+s.dataset.s===n)});w.querySelectorAll('.wl-dots i').forEach(function(d,i){d.classList.toggle('on',i<=n)});w.classList.toggle('first',n===0);w.classList.toggle('last',n===6);var st=w.querySelector('.wl-steps');if(st)st.scrollTop=0}
+function PTwelcome(){try{sessionStorage.removeItem('ptstep')}catch(e){}document.cookie='welcome=1;path=/;max-age=31536000;samesite=lax';var w=document.getElementById('welcome');if(w)w.remove();document.body.classList.remove('wl-open')}
+(function(){if(document.getElementById('welcome')){document.body.classList.add('wl-open');PTmarkmode();var n=0;try{n=+sessionStorage.getItem('ptstep')||0}catch(e){}PTshow(n)}})();

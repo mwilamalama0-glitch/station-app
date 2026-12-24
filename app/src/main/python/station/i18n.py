@@ -110,6 +110,9 @@ for _n, _l in (("FRA", M.FRA), ("POR", M.POR), ("SWA", M.SWA)):
     assert len(_l) == len(KEYS), (_n, len(_l), len(KEYS))
 D = {"bem": {k: v[0] for k, v in T.items()}, "nya": {k: v[1] for k, v in T.items()},
      "fra": dict(zip(KEYS, M.FRA)), "por": dict(zip(KEYS, M.POR)), "swa": dict(zip(KEYS, M.SWA)), "ton": dict(M.TON), "loz": dict(M.LOZ)}
+from . import i18n_extra as _X
+for _c, _d in _X.X.items():
+    for _k, _v in _d.items(): D[_c].setdefault(_k, _v)
 IDX = {c: c for c in D}
 _LONG = {c: sorted((k for k in d if len(k) >= 12), key=len, reverse=True) for c, d in D.items()}
 _TEXT = re.compile(r"(^|>)([^<>]+)(?=<|$)")
