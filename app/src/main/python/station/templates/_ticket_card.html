@@ -19,6 +19,44 @@
   <div class="cmp-qr">{{ qr(k.code)|safe }}<small>{{ k.code }}</small></div>
   <div class="cmp-stub"><small>CONDUCTOR'S STUB</small>{% if sn %}<b class="cmp-n">{{ sn }}</b>{% endif %}<span>{{ t.origin }} &#10132; {{ t.dest }}</span><span>{{ dep_date(t.dep_at) }} {{ t.dep_at[11:16] }}</span><span>Seat <b>{{ k.seat|seatname }}</b> &middot; {{ t.reg }}</span><span>{{ k.pax_name or 'Passenger' }}</span><span>{{ money(k.fare) }}</span></div>
 </article>
+{% elif st == 'vintage' %}
+<article class="tkt tkt-vin {{ 'void' if k.status not in ('valid','boarded') }}">
+  <div class="vin-main">
+    <div class="vin-band"><b>BUS TICKET</b><span class="vin-sn">{% if sn %}<i>S/N</i> {{ sn }}{% else %}{{ b.ref }}{% endif %}</span></div>
+    <div class="vin-body">
+      <div class="vin-l">
+        <div class="vin-f"><label>Name of passenger</label><b>{{ k.pax_name or 'Passenger' }}</b></div>
+        <div class="vin-f"><label>From:</label><b>{{ t.origin }}</b></div>
+        <div class="vin-f"><label>To:</label><b>{{ t.dest }}</b></div>
+      </div>
+      <div class="vin-r">
+        <div class="vin-f"><label>Information</label><b>{{ cfg('company') }}</b></div>
+        <div class="vin-mid">
+          <div class="vin-kv"><label>Bus</label><b>{{ t.reg }}</b><label>Seat</label><b class="vin-seat">{{ k.seat|seatname }}</b></div>
+          <div class="vin-qr">{{ qr(k.code)|safe }}</div>
+        </div>
+      </div>
+    </div>
+    {% if b.pickup %}<div class="vin-pick"><label>Pick-up</label> {{ b.pickup }}{% if b.pickup_time %} &middot; {{ b.pickup_time }}{% endif %}{% if b.drop_name %} &nbsp;<label>Get off</label> {{ b.drop_name }}{% endif %}</div>{% endif %}
+    <div class="vin-row">
+      <div><label>Date</label><b>{{ dep_date(t.dep_at) }}</b></div>
+      <div><label>Departure</label><b>{{ t.dep_at[11:16] }}</b></div>
+      <div><label>Booking</label><b>{{ b.ref }}</b></div>
+      <div class="vin-price"><label>Price</label><b>{{ money(k.fare) }}</b></div>
+    </div>
+    {% if cfg('luggage_note') or t.amenities %}<div class="vin-note">{% if t.amenities %}{% for a in t.amenities.split(',') if a in AMEN %}{{ AMEN[a] }}{{ ' &middot; '|safe if not loop.last }}{% endfor %}{% endif %}{% if cfg('luggage_note') %}{{ ' &middot; '|safe if t.amenities }}{{ cfg('luggage_note') }}{% endif %}</div>{% endif %}
+  </div>
+  <div class="vin-stub">
+    <div class="vin-band"><b>BUS TICKET</b></div>
+    <div class="vin-sb">
+      <div class="vin-f"><label>Name of passenger</label><b>{{ k.pax_name or 'Passenger' }}</b></div>
+      <div class="vin-f"><label>From:</label><b>{{ t.origin }}</b></div>
+      <div class="vin-f"><label>To:</label><b>{{ t.dest }}</b></div>
+      <div class="vin-row s"><div><label>Bus</label><b>{{ t.reg }}</b></div><div><label>Seat</label><b>{{ k.seat|seatname }}</b></div><div><label>Departs</label><b>{{ t.dep_at[11:16] }}</b></div></div>
+      <div class="vin-st"><span class="tag {{ 'ok' if k.status in ('valid','boarded') else 'bad' }}">{{ status_txt }}</span> <small>{{ k.code }}</small></div>
+    </div>
+  </div>
+</article>
 {% else %}
 <article class="tkt {{ 'tkt-pass' if st == 'pass' }} {{ 'void' if k.status not in ('valid','boarded') }}">
   <div class="tkt-head"><span class="tkt-brand">&#9733; {{ cfg('company')|upper }}{% if cfg('motto') %}<small class="motto">{{ cfg('motto') }}</small>{% endif %}</span><span class="tkt-kind">{% if st == 'pass' %}BOARDING PASS{% else %}BUS TICKET{% endif %}{% if sn %}<em class="tkt-sn">No. {{ sn }}</em>{% endif %}</span></div>
