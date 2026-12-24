@@ -1,5 +1,6 @@
 {% extends "base.html" %}{% block content %}<h1>Where is my bus?</h1>
 <p class="muted">{{ d.route }} &middot; {{ d.reg }} &middot; leaves {{ d.dep }}{% if d.pickup %}<br>Your pick-up: <b>{{ d.pickup }}</b>{% endif %}</p>
+<div class="tstat"><div><small>Status</small><b id="s-st">&ndash;</b></div><div><small>Speed</small><b id="s-sp">&ndash;</b></div><div><small>Distance</small><b id="s-di">&ndash;</b></div></div>
 <div class="card"><div class="card-b" id="box">
 <div id="msg" class="small"></div><div id="map" style="height:340px;border-radius:10px;margin:10px 0;background:#eee"></div>
 <div class="row"><button class="btn gold" id="me" type="button">How far is the bus from me?</button><a class="btn ghost" id="gm" href="#" target="_blank" rel="noopener" style="display:none">Open in Google Maps</a>{% if d.ext %}<a class="btn ghost" href="{{ d.ext }}" target="_blank" rel="noopener">Open the tracker company's live map</a>{% endif %}<a class="btn ghost" href="{{ url_for('ticket', ref=b.ref) }}">Back to ticket</a></div>
@@ -21,8 +22,10 @@ function draw(){var m=document.getElementById("msg");
  if(ln){map.removeLayer(ln)}if(D.trail&&D.trail.length>1){ln=L.polyline(D.trail,{color:"#ffc20e",weight:4}).addTo(map)}
  var g=document.getElementById("gm");g.href="https://www.google.com/maps?q="+D.lat+","+D.lng;g.style.display="inline-block";dist()}
 function dist(){if(!me||!pos)return;var k=km(me[0],me[1],pos[0],pos[1]),sp=(D.speed&&D.speed>20)?D.speed:60,mins=Math.round(k/sp*60);
- document.getElementById("dist").textContent="The bus is about "+k.toFixed(1)+" km from you, roughly "+(mins<60?mins+" minutes":Math.floor(mins/60)+" h "+(mins%60)+" min")+" at the current speed (straight line, an estimate)."}
+ document.getElementById("s-di").textContent=k.toFixed(1)+" km";document.getElementById("dist").textContent="The bus is about "+k.toFixed(1)+" km from you, roughly "+(mins<60?mins+" minutes":Math.floor(mins/60)+" h "+(mins%60)+" min")+" at the current speed (straight line, an estimate)."}
 document.getElementById("me").onclick=function(){if(!navigator.geolocation||!window.isSecureContext){document.getElementById("dist").textContent="Your phone cannot share its location on this page.";return}
  navigator.geolocation.getCurrentPosition(function(p){me=[p.coords.latitude,p.coords.longitude];dist()},function(){document.getElementById("dist").textContent="Allow location on your phone to see the distance."})};
+function stat(){document.getElementById("s-st").textContent=D.has?(D.live?"Live":"Last seen"):"Waiting";document.getElementById("s-sp").textContent=(D.speed!=null?Math.round(D.speed)+" km/h":"\u2013")}
+var _d=draw;draw=function(){_d();stat()};
 draw();setInterval(function(){fetch({{ url_for('track_json', ref=b.ref)|tojson }}).then(function(r){return r.json()}).then(function(j){D=j;draw()}).catch(function(){})},15000);
 </script>{% endblock %}
