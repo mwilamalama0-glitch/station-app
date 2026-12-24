@@ -848,3 +848,9 @@ body.lm .wl-dots i.on,.wl-dots i.on{background:#f5b800}
 .of-f{display:flex;flex-direction:column;gap:4px;margin-top:8px}.of-code{display:inline-block;align-self:flex-start;border:1px dashed #f5b800;color:#f5b800;border-radius:8px;padding:3px 9px;font-size:13px}.of-code b{letter-spacing:.06em}.of-f small{color:#9a9aa8}
 body.nt.lm .of-c{background:linear-gradient(135deg,#fff3c4,#fff);border-color:#ecd98a;color:#111}body.nt.lm .of-c h3{color:#111}body.nt.lm .of-c p{color:#555}body.nt.lm .of-code{color:#8a6500}body.nt.lm .of-f small{color:#777}
 body.nt .cbp .cbm a{color:#161616;font-weight:600}
+/* v1.83 changing banner pictures */
+.pgb-i.slides{overflow:hidden}.pgb-i.slides img.sl-i{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1.4s ease;object-fit:cover;object-position:right center}
+.pgb-i.slides img.sl-i.on{opacity:1}.pgb-i.slides img.pic-photo{border-radius:0}
+.hero-img.slides{position:relative;border-radius:22px;overflow:hidden;aspect-ratio:16/8;min-height:120px;align-self:center}
+.hero-img.slides img.sl-i{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity 1.4s ease;object-fit:cover}.hero-img.slides img.sl-i.on{opacity:1}
+@media(max-width:420px){.pgb.sc .pgb-t{max-width:58%}}

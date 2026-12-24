@@ -15,8 +15,11 @@ PAGEPIC = {"trip": ("seats", "Choose your seat", "Tap a seat on the bus map."), 
            "pay": ("pay", "Pay for your trip", "Approve the payment on your phone."), "ticket": ("ticket", "Ticket details", "Show the QR code at the bus door."), "find": ("find", "Find my ticket", "Use your booking number and phone."),
            "ticket_change": ("find", "Change your travel date", "Pick another bus on the same route."), "parcel_track": ("parcel", "Track a parcel", "Type your tracking number."), "lineup_board": ("lineup", "Buses loading now", "Updated every 30 seconds."),
            "track": ("track", "Where is my bus?", "See your bus on the map."), "login": ("login", "Staff sign in", "For authorised staff only."), "promos_page": ("results", "Special offers", "Save on your next trip.")}
+SLIDES = {"home": ["t_home", "lineup", "ticket"], "results": ["t_results", "lineup", "ticket"], "seats": ["t_seats", "bus_green", "ticket"], "pay": ["t_pay", "ticket", "bus_night"],
+          "find": ["t_find", "bus_night", "lineup"], "parcel": ["t_parcel", "bus_green", "bus_night"], "login": ["t_login", "bus_night"],
+          "ticket": ["ticket", "bus_green", "bus_night"], "lineup": ["lineup", "ticket", "bus_green"], "track": ["track", "track_b", "bus_night"]}
 AMEN = {'wifi': 'Wi-Fi', 'charge': 'Phone charging', 'ac': 'Air conditioning', 'toilet': 'Toilet', 'recline': 'Reclining seats', 'tv': 'TV and music'}
-VERSION = "1.82"
+VERSION = "1.83"
 PRODUCTION = os.environ.get("STATION_ENV", "").lower() == "production"
 _hits = {}; _hl = threading.Lock()
 def _limited(key, n, secs):
@@ -713,14 +716,34 @@ def create_app(path=None):
     def pagepic(key, alt=""):
         from markupsafe import Markup
         p = os.path.join(_picdir(), key + ".jpg")
-        if os.path.exists(p): return Markup('<img class="pic-photo" src="%s?v=%d" alt="%s">' % (url_for("pic_file", key=key), int(os.path.getmtime(p)), alt))
+        if os.path.exists(p):
+            try: fx, fy = [max(0, min(100, int(v))) for v in (cfg("pf_" + key, "70,40") or "70,40").split(",")[:2]]
+            except Exception: fx, fy = 70, 40
+            return Markup('<img class="pic-photo" src="%s?v=%d" alt="%s" style="object-position:%d%% %d%%">' % (url_for("pic_file", key=key), int(os.path.getmtime(p)), alt, fx, fy))
         return Markup('<img class="pic-ill" src="%s" alt="%s">' % (url_for("static", filename="img/" + key + ".svg"), alt))
+    def pageslides(key, alt=""):
+        """All the pictures a page banner cycles through: the uploaded photos (up to 3) or the built-in scenes."""
+        import random
+        from markupsafe import Markup
+        d = _picdir(); photos = [k for k in (key, key + "_2", key + "_3") if os.path.exists(os.path.join(d, k + ".jpg"))]
+        try: fx, fy = [max(0, min(100, int(v))) for v in (cfg("pf_" + key, "70,40") or "70,40").split(",")[:2]]
+        except Exception: fx, fy = 70, 40
+        items = []
+        if photos:
+            for k in photos: items.append('<img class="pic-photo" src="%s?v=%d" alt="" style="object-position:%d%% %d%%">' % (url_for("pic_file", key=k), int(os.path.getmtime(os.path.join(d, k + ".jpg"))), fx, fy))
+        else:
+            for n in SLIDES.get(key, [key]): items.append('<img class="pic-ill" src="%s" alt="" loading="lazy">' % url_for("static", filename="img/" + n + ".svg"))
+        on = random.randrange(len(items))
+        return Markup("".join(i.replace('class="pic-', 'class="sl-i%s pic-' % (" on" if n == on else ""), 1) for n, i in enumerate(items)))
+    app.jinja_env.globals["pageslides"] = pageslides
     app.jinja_env.globals["pagepic"] = pagepic
+    app.jinja_env.globals["haspic"] = lambda key: os.path.exists(os.path.join(_picdir(), key + ".jpg"))
 
     @app.route("/pic/<key>")
     def pic_file(key):
         p = os.path.join(_picdir(), key + ".jpg")
-        if key not in PICS or not os.path.exists(p): abort(404)
+        base = key[:-2] if key[-2:] in ("_2", "_3") else key
+        if base not in PICS or not os.path.exists(p): abort(404)
         return send_file(p, mimetype="image/jpeg", max_age=3600)
 
     @app.route("/staff/pics", methods=["POST"])
@@ -729,17 +752,25 @@ def create_app(path=None):
         if session["role"] != "admin": abort(403)
         key = request.form.get("key", "")
         if key not in PICS: abort(400)
-        d = _picdir(); p = os.path.join(d, key + ".jpg")
+        slot = {"2": "_2", "3": "_3"}.get(request.form.get("slot"), "")
+        d = _picdir(); p = os.path.join(d, key + slot + ".jpg")
         try:
-            if request.form.get("remove"):
-                if os.path.exists(p): os.remove(p)
-                flash("Back to the built-in picture.", "ok")
+            if request.form.get("pos"):
+                fx = {"l": 20, "c": 50, "r": 80}.get(request.form.get("fx"), 70); fy = {"t": 15, "c": 40, "b": 80}.get(request.form.get("fy"), 40)
+                setcfg("pf_" + key, f"{fx},{fy}"); commit(); flash("Position saved.", "ok")
+            elif request.form.get("remove"):
+                for sfx in ((slot,) if slot else ("", "_2", "_3")):
+                    q_ = os.path.join(d, key + sfx + ".jpg")
+                    if os.path.exists(q_): os.remove(q_)
+                flash("Back to the built-in pictures." if not slot else "Picture removed.", "ok")
             else:
                 f = request.files.get("file")
                 if not f or not f.filename: raise ValueError("Choose a photo first.")
                 from PIL import Image
                 im = Image.open(f.stream); im.load(); im = im.convert("RGB"); im.thumbnail((1400, 1000))
                 os.makedirs(d, exist_ok=True); im.save(p, "JPEG", quality=84, optimize=True)
+                fx = {"l": 20, "c": 50, "r": 80}.get(request.form.get("fx"), 70); fy = {"t": 15, "c": 40, "b": 80}.get(request.form.get("fy"), 40)
+                setcfg("pf_" + key, f"{fx},{fy}"); commit()
                 C.audit(session["u"], f"page picture changed: {key}"); flash("Picture saved.", "ok")
         except Exception as e:
             flash("Could not use that file: " + str(e)[:120], "err")
