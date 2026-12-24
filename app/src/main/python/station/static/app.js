@@ -131,3 +131,8 @@ var val={dep:function(r){return r.dataset.dep||""},fare:function(r){return parse
 items.sort(function(a,b){var x=val(a),y=val(b);return x<y?-1:x>y?1:0});items.forEach(function(r){list.appendChild(r)})})}
 })();
 (function(){var sb=document.querySelector("form.sbar");if(!sb)return;var rd=sb.querySelector(".sf-rd");if(!rd)return;function t(){var r=sb.querySelector("input[name=via]:checked");rd.style.display=(r&&r.value==="return")?"":"none"}sb.addEventListener("change",t);t()})();
+function PTlang(c){document.cookie='lang='+c+';path=/;max-age=31536000;samesite=lax';location.reload()}
+function PTsetmode(m){document.body.classList.toggle('lm',m==='light');document.cookie='mode='+m+';path=/;max-age=31536000;samesite=lax';PTmarkmode()}
+function PTmarkmode(){var l=document.body.classList.contains('lm');document.querySelectorAll('.wl-m').forEach(function(b){b.classList.toggle('on',(b.dataset.m==='light')===l)})}
+function PTwelcome(){document.cookie='welcome=1;path=/;max-age=31536000;samesite=lax';var w=document.getElementById('welcome');if(w)w.remove();document.body.classList.remove('wl-open')}
+(function(){if(document.getElementById('welcome')){document.body.classList.add('wl-open');PTmarkmode()}})();

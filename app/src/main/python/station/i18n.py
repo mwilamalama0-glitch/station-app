@@ -2,7 +2,7 @@
 Text on public pages is swapped after the page is built. Anything not listed stays in English."""
 import re
 
-LANGS = {"en": "English", "bem": "Bemba", "nya": "Nyanja"}
+LANGS = {"en": "English", "bem": "Bemba", "nya": "Nyanja", "ton": "Tonga", "loz": "Lozi", "swa": "Kiswahili", "fra": "Français", "por": "Português"}
 
 # English -> (Bemba, Nyanja). Short entries (under 12 letters) match a whole piece of text only.
 T = {
@@ -100,32 +100,41 @@ T = {
 "Clear filters": ("Fumyapo ifya kusefya", "Chotsani zosefera"),
 "Departure time": ("Inshita ya kufuma", "Nthawi yonyamuka"),
 "No trips match. Try another date or route.": ("Takuli ingendo. Eba bushiku bumbi nelyo inshila imbi.", "Palibe maulendo. Yesani tsiku lina kapena njira ina."),
+"seat left": ("icipuna cisheleko", "mpando wotsala"),
+"Welcome": ("Mwaiseni", "Takulandirani"), "Choose your language": ("Sala ululimi lwenu", "Sankhani chilankhulo chanu"), "Choose how it looks": ("Sala ifyo mulefwaya ukumona", "Sankhani momwe chikuwonekera"),
+"Dark": ("Dark", "Mdima"), "Light": ("Light", "Kuwala"), "Continue": ("Landilila", "Pitirizani"),
 }
-IDX = {"bem": 0, "nya": 1}
-_TEXT = re.compile(r">([^<>]+)<")
+KEYS = list(T)
+from . import i18n_more as M
+for _n, _l in (("FRA", M.FRA), ("POR", M.POR), ("SWA", M.SWA)):
+    assert len(_l) == len(KEYS), (_n, len(_l), len(KEYS))
+D = {"bem": {k: v[0] for k, v in T.items()}, "nya": {k: v[1] for k, v in T.items()},
+     "fra": dict(zip(KEYS, M.FRA)), "por": dict(zip(KEYS, M.POR)), "swa": dict(zip(KEYS, M.SWA)), "ton": dict(M.TON), "loz": dict(M.LOZ)}
+IDX = {c: c for c in D}
+_LONG = {c: sorted((k for k in d if len(k) >= 12), key=len, reverse=True) for c, d in D.items()}
+_TEXT = re.compile(r"(^|>)([^<>]+)(?=<|$)")
 _ATTR = re.compile(r'(placeholder|title|aria-label)="([^"]+)"')
-_LONG = sorted((k for k in T if len(k) >= 12), key=len, reverse=True)
 
 
 def pick(code):
     return code if code in LANGS else "en"
 
 
-def _tr(txt, i):
+def _tr(txt, code):
     s = txt.strip()
     if not s: return txt
-    if s in T: return txt.replace(s, T[s][i])
+    d = D[code]
+    if s in d: return txt.replace(s, d[s])
     out = txt
-    for k in _LONG:
-        if k in out: out = out.replace(k, T[k][i])
+    for k in _LONG[code]:
+        if k in out: out = out.replace(k, d[k])
     return out
 
 
 def translate(html, code):
-    if code not in IDX: return html
-    i = IDX[code]
+    if code not in D: return html
     parts = re.split(r"(<script\b.*?</script>|<style\b.*?</style>|<svg\b.*?</svg>)", html, flags=re.S)
     for n in range(0, len(parts), 2):
-        p = _TEXT.sub(lambda m: ">" + _tr(m.group(1), i) + "<", parts[n])
-        parts[n] = _ATTR.sub(lambda m: f'{m.group(1)}="{_tr(m.group(2), i)}"', p)
+        p = _TEXT.sub(lambda m: m.group(1) + _tr(m.group(2), code), parts[n])
+        parts[n] = _ATTR.sub(lambda m: f'{m.group(1)}="{_tr(m.group(2), code)}"', p)
     return "".join(parts)
