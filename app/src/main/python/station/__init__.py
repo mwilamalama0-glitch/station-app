@@ -9,8 +9,14 @@ from .db import q, q1, ex, commit, cfg, setcfg
 from . import core as C, gateway as G, chatbot as CB, tts as TTS
 
 from . import i18n as I18N
+PICS = ("home", "results", "seats", "pay", "ticket", "find", "parcel", "lineup", "track", "login")
+PICNAME = {"home": "Home page", "results": "Search results", "seats": "Choosing seats", "pay": "Payment", "ticket": "Ticket", "find": "Find my ticket", "parcel": "Parcels", "lineup": "Buses loading", "track": "Where is my bus", "login": "Staff sign in"}
+PAGEPIC = {"trip": ("seats", "Choose your seat", "Tap a seat on the bus map."), "connect": ("seats", "Choose your seats", "Two buses, one booking."), "return_pick": ("seats", "Choose your return bus", "Going and coming back."), "return_book": ("seats", "Choose your seats", "Going and coming back."),
+           "pay": ("pay", "Pay for your trip", "Approve the payment on your phone."), "ticket": ("ticket", "Ticket details", "Show the QR code at the bus door."), "find": ("find", "Find my ticket", "Use your booking number and phone."),
+           "ticket_change": ("find", "Change your travel date", "Pick another bus on the same route."), "parcel_track": ("parcel", "Track a parcel", "Type your tracking number."), "lineup_board": ("lineup", "Buses loading now", "Updated every 30 seconds."),
+           "track": ("track", "Where is my bus?", "See your bus on the map."), "login": ("login", "Staff sign in", "For authorised staff only.")}
 AMEN = {'wifi': 'Wi-Fi', 'charge': 'Phone charging', 'ac': 'Air conditioning', 'toilet': 'Toilet', 'recline': 'Reclining seats', 'tv': 'TV and music'}
-VERSION = "1.74"
+VERSION = "1.75"
 PRODUCTION = os.environ.get("STATION_ENV", "").lower() == "production"
 _hits = {}; _hl = threading.Lock()
 def _limited(key, n, secs):
@@ -109,7 +115,7 @@ def create_app(path=None):
 
     @app.context_processor
     def _ctx():
-        return dict(AMEN=AMEN, LANGS=I18N.LANGS, lang=request.cookies.get('lang','en'), tts_on=TTS.enabled, voice_towns=voice_towns, story_towns=story_towns, csrf_token=csrf, cfg=cfg, me=session.get("u"), role=session.get("role"), VERSION=VERSION, money=lambda x: f"{cfg('currency','K')}{(x or 0):,.2f}",
+        return dict(PICNAME=PICNAME, PAGEPIC=PAGEPIC, AMEN=AMEN, LANGS=I18N.LANGS, lang=request.cookies.get('lang','en'), tts_on=TTS.enabled, voice_towns=voice_towns, story_towns=story_towns, csrf_token=csrf, cfg=cfg, me=session.get("u"), role=session.get("role"), VERSION=VERSION, money=lambda x: f"{cfg('currency','K')}{(x or 0):,.2f}",
                     tingg_on=lambda: True, tingg_logo=os.path.exists(os.path.join(app.static_folder, "tingg-logo.png")),
                     dep_date=lambda s: datetime.strptime(s[:10], "%Y-%m-%d").strftime("%a %d %b %Y"),
                     dmy=lambda s: (datetime.strptime(s[:10], "%Y-%m-%d").strftime("%d/%m/%Y") + (" " + s[11:16] if len(s) > 10 else "")) if s else "")
@@ -654,6 +660,43 @@ def create_app(path=None):
     # ---------- edit pages: buses, trips, bookings ----------
     def _seat_set(b):
         return {x for row in C.seat_labels(b) for x in row}
+
+    def _picdir(): return os.path.join(os.path.dirname(app.config["DB_PATH"]), "pics")
+
+    def pagepic(key, alt=""):
+        from markupsafe import Markup
+        p = os.path.join(_picdir(), key + ".jpg")
+        if os.path.exists(p): return Markup('<img class="pic-photo" src="%s?v=%d" alt="%s">' % (url_for("pic_file", key=key), int(os.path.getmtime(p)), alt))
+        return Markup('<img class="pic-ill" src="%s" alt="%s">' % (url_for("static", filename="img/" + key + ".svg"), alt))
+    app.jinja_env.globals["pagepic"] = pagepic
+
+    @app.route("/pic/<key>")
+    def pic_file(key):
+        p = os.path.join(_picdir(), key + ".jpg")
+        if key not in PICS or not os.path.exists(p): abort(404)
+        return send_file(p, mimetype="image/jpeg", max_age=3600)
+
+    @app.route("/staff/pics", methods=["POST"])
+    @staff()
+    def pics_save():
+        if session["role"] != "admin": abort(403)
+        key = request.form.get("key", "")
+        if key not in PICS: abort(400)
+        d = _picdir(); p = os.path.join(d, key + ".jpg")
+        try:
+            if request.form.get("remove"):
+                if os.path.exists(p): os.remove(p)
+                flash("Back to the built-in picture.", "ok")
+            else:
+                f = request.files.get("file")
+                if not f or not f.filename: raise ValueError("Choose a photo first.")
+                from PIL import Image
+                im = Image.open(f.stream); im.load(); im = im.convert("RGB"); im.thumbnail((1400, 1000))
+                os.makedirs(d, exist_ok=True); im.save(p, "JPEG", quality=84, optimize=True)
+                C.audit(session["u"], f"page picture changed: {key}"); flash("Picture saved.", "ok")
+        except Exception as e:
+            flash("Could not use that file: " + str(e)[:120], "err")
+        return redirect(url_for("settings") + "#pics")
 
     @app.route("/staff/bus/<int:bid>/edit", methods=["GET", "POST"])
     @staff()
