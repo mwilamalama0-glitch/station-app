@@ -837,3 +837,14 @@ body.lm .wl-dots i.on,.wl-dots i.on{background:#f5b800}
 /* the other banner pictures: bigger, never squashed */
 .pgb:not(.sc) .pgb-i{min-width:0}.pgb:not(.sc) .pgb-i img{object-fit:contain;object-position:right bottom}
 @media(max-width:380px){.pgb:not(.sc){flex-wrap:nowrap;padding-left:14px}.pgb:not(.sc) .pgb-i{flex-basis:42%;height:96px}}
+/* v1.82 promotions */
+.offers{margin:4px 0 18px}.of-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}.of-h h2{margin:0;font-size:20px}.of-h a{font-size:14px;font-weight:600;color:#f5b800}
+.of-r{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;-webkit-overflow-scrolling:touch}.of-r .of-c{flex:0 0 min(78%,300px);scroll-snap-align:start}
+.of-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.of-c{position:relative;border-radius:20px;padding:16px;background:linear-gradient(135deg,#2a2410,#17171b);border:1px solid #3b3416;color:#f1f1f5;overflow:hidden}
+.of-c::after{content:"";position:absolute;right:-30px;top:-30px;width:110px;height:110px;border-radius:50%;background:#f5b800;opacity:.12}
+.of-b{display:inline-block;background:#f5b800;color:#161616;font-weight:800;font-size:13px;padding:4px 10px;border-radius:999px;letter-spacing:.03em}
+.of-c h3{margin:10px 0 4px;font-size:18px;color:#fff}.of-c p{margin:0 0 8px;font-size:14px;color:#c9c9d6}
+.of-f{display:flex;flex-direction:column;gap:4px;margin-top:8px}.of-code{display:inline-block;align-self:flex-start;border:1px dashed #f5b800;color:#f5b800;border-radius:8px;padding:3px 9px;font-size:13px}.of-code b{letter-spacing:.06em}.of-f small{color:#9a9aa8}
+body.nt.lm .of-c{background:linear-gradient(135deg,#fff3c4,#fff);border-color:#ecd98a;color:#111}body.nt.lm .of-c h3{color:#111}body.nt.lm .of-c p{color:#555}body.nt.lm .of-code{color:#8a6500}body.nt.lm .of-f small{color:#777}
+body.nt .cbp .cbm a{color:#161616;font-weight:600}

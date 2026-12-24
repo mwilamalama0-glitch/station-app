@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% from "_icons.html" import ico %}
+{% block content %}
+<div class="card"><div class="card-h"><h1>Special offers</h1></div><div class="card-b">
+{% if offs %}<div class="of-g">{% for p in offs %}<article class="of-c"><b class="of-b">{{ p.badge }}</b><h3>{{ p.title }}</h3>{% if p.descr %}<p>{{ p.descr }}</p>{% endif %}<div class="of-f">{% if p.code %}<span class="of-code">Use code <b>{{ p.code }}</b></span>{% else %}<span class="of-code">Applied automatically</span>{% endif %}<small>{{ p.where }}{% if p.until %} &middot; Valid until {{ p.until }}{% endif %}</small></div></article>{% endfor %}</div>
+{% else %}<p class="muted">No offers right now. Please check again soon.</p>{% endif %}
+<p><a class="btn dark" href="{{ url_for('home') }}">{{ ico('search') }} Search trips</a></p></div></div>
+{% endblock %}

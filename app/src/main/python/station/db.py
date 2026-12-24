@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS trips(id INTEGER PRIMARY KEY AUTOINCREMENT, route_id 
 CREATE TABLE IF NOT EXISTS bookings(id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT UNIQUE NOT NULL, trip_id INTEGER NOT NULL, name TEXT, phone TEXT, channel TEXT DEFAULT 'online', status TEXT DEFAULT 'held', total REAL DEFAULT 0, pay_method TEXT, expires_at TEXT, created_at TEXT, created_by TEXT, refunded REAL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS tickets(id INTEGER PRIMARY KEY AUTOINCREMENT, booking_id INTEGER NOT NULL, trip_id INTEGER NOT NULL, seat TEXT NOT NULL, pax_name TEXT, code TEXT UNIQUE NOT NULL, status TEXT DEFAULT 'held', fare REAL DEFAULT 0, boarded_at TEXT);
 CREATE UNIQUE INDEX IF NOT EXISTS ux_seat ON tickets(trip_id, seat) WHERE status IN ('held','valid','boarded');
+CREATE TABLE IF NOT EXISTS promos(id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, descr TEXT, code TEXT, kind TEXT DEFAULT 'pct', value REAL DEFAULT 0, route_id INTEGER, starts TEXT, ends TEXT, min_seats INTEGER DEFAULT 1, max_uses INTEGER, active INTEGER DEFAULT 1, show_home INTEGER DEFAULT 1, created_at TEXT);
 CREATE TABLE IF NOT EXISTS pickups(id INTEGER PRIMARY KEY AUTOINCREMENT, route_id INTEGER NOT NULL, name TEXT NOT NULL, offset_min INTEGER, note TEXT, active INTEGER DEFAULT 1);
 CREATE TABLE IF NOT EXISTS gps(trip_id INTEGER PRIMARY KEY, token TEXT UNIQUE, active INTEGER DEFAULT 0, lat REAL, lng REAL, speed REAL, heading REAL, acc REAL, at TEXT, started_at TEXT, by_user TEXT);
 CREATE TABLE IF NOT EXISTS bus_pos(bus_id INTEGER PRIMARY KEY, lat REAL, lng REAL, speed REAL, heading REAL, at TEXT, src TEXT);
@@ -88,6 +89,8 @@ def init(app):
         if "link_kind" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN link_kind TEXT")
         if "drop_name" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN drop_name TEXT")
         if "drop_id" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN drop_id INTEGER")
+        if "promo_id" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN promo_id INTEGER")
+        if "discount" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN discount REAL DEFAULT 0")
         if "pickup_time" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN pickup_time TEXT")
         for k, v in DEFAULTS.items():
             db.execute("INSERT OR IGNORE INTO settings(k,v) VALUES (?,?)", (k, v))

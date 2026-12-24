@@ -182,9 +182,9 @@ def create_connection(ta, tb, o, d, hub, seats_a, seats_b, names, name, phone, c
     if gap < int(cfg("connect_min_wait", "90") or 90): return None, "The second bus leaves too soon after the first arrives."
     if len([s for s in seats_a if s.strip()]) != len([s for s in seats_b if s.strip()]): return None, "Choose the same number of seats on both buses."
     mult = 1 - max(0.0, min(90.0, float(cfg("through_discount", "10") or 0))) / 100
-    b1, e = create_booking(ta, seats_a, names, name, phone, channel, user, pickup_id=la[0][2], drop_id=la[1][2], fare_mult=mult)
+    b1, e = create_booking(ta, seats_a, names, name, phone, channel, user, pickup_id=la[0][2], drop_id=la[1][2], fare_mult=mult, promos_ok=False)
     if e: return None, "First bus: " + e
-    b2, e = create_booking(tb, seats_b, names, name, phone, channel, user, pickup_id=lb[0][2], drop_id=lb[1][2], fare_mult=mult)
+    b2, e = create_booking(tb, seats_b, names, name, phone, channel, user, pickup_id=lb[0][2], drop_id=lb[1][2], fare_mult=mult, promos_ok=False)
     if e:
         cancel_hold(b1["id"]); return None, "Second bus: " + e
     ex("UPDATE bookings SET link_to=?, total=0, expires_at=? WHERE id=?", (b1["id"], b1["expires_at"], b2["id"]))
@@ -200,9 +200,9 @@ def create_return(ta, tb, o, d, seats_a, seats_b, names, name, phone, channel, u
     if b["dep_at"] <= a["dep_at"]: return None, "The bus coming back must leave after the bus going."
     if len([s for s in seats_a if s.strip()]) != len([s for s in seats_b if s.strip()]): return None, "Choose the same number of seats going and coming back."
     mult = 1 - max(0.0, min(90.0, float(cfg("return_discount", "5") or 0))) / 100
-    b1, e = create_booking(ta, seats_a, names, name, phone, channel, user, pickup_id=la[0][2], drop_id=la[1][2], fare_mult=mult)
+    b1, e = create_booking(ta, seats_a, names, name, phone, channel, user, pickup_id=la[0][2], drop_id=la[1][2], fare_mult=mult, promos_ok=False)
     if e: return None, "Going bus: " + e
-    b2, e = create_booking(tb, seats_b, names, name, phone, channel, user, pickup_id=lb[0][2], drop_id=lb[1][2], fare_mult=mult)
+    b2, e = create_booking(tb, seats_b, names, name, phone, channel, user, pickup_id=lb[0][2], drop_id=lb[1][2], fare_mult=mult, promos_ok=False)
     if e:
         cancel_hold(b1["id"]); return None, "Return bus: " + e
     ex("UPDATE bookings SET link_to=?, link_kind='return', total=0, expires_at=? WHERE id=?", (b1["id"], b1["expires_at"], b2["id"]))
@@ -262,7 +262,41 @@ def leg_fare(t, board, drop):
     if d <= b + 0.5: return None, "Your drop-off must be further along the road than where you get on."
     return round(d - b, 2), ""
 
-def create_booking(tid, seats, names, name, phone, channel, user="", pickup_id=None, pickup_text="", drop_id=None, fare_mult=1.0):
+def promos_active(route_id=None):
+    """Offers that can be used today (dicts with a ready-to-show badge, route text and end date)."""
+    today = datetime.now().strftime("%Y-%m-%d"); out = []
+    for p in q("SELECT p.*, r.origin o, r.dest d FROM promos p LEFT JOIN routes r ON r.id=p.route_id WHERE p.active=1 AND (IFNULL(p.starts,'')='' OR p.starts<=?) AND (IFNULL(p.ends,'')='' OR p.ends>=?) ORDER BY p.id DESC", (today, today)):
+        p = dict(p)
+        if route_id is not None and p["route_id"] and int(p["route_id"]) != int(route_id): continue
+        if p["max_uses"] and promo_used(p["id"]) >= int(p["max_uses"]): continue
+        v = float(p["value"] or 0)
+        p["badge"] = (f"{v:g}% OFF" if p["kind"] == "pct" else f"{cfg('currency','K')}{v:g} OFF")
+        p["where"] = f"{p['o']} to {p['d']}" if p["route_id"] and p["o"] else "All routes"
+        try: p["until"] = datetime.strptime(p["ends"], "%Y-%m-%d").strftime("%d %b %Y") if p["ends"] else ""
+        except Exception: p["until"] = ""
+        p["code"] = (p["code"] or "").strip().upper()
+        out.append(p)
+    return out
+
+def promo_used(pid):
+    return q1("SELECT COUNT(*) c FROM bookings WHERE promo_id=? AND status NOT IN ('expired','cancelled')", (pid,))["c"]
+
+def promo_per_seat(p, fare):
+    d = fare * float(p["value"] or 0) / 100.0 if p["kind"] == "pct" else float(p["value"] or 0)
+    return round(max(0.0, min(d, fare)), 2)
+
+def promo_pick(code, route_id, fare, nseats):
+    """Returns (promo or None, error text). A typed code must be valid; with no code the best automatic offer is used."""
+    code = (code or "").strip().upper()
+    cands = [p for p in promos_active(route_id) if nseats >= int(p["min_seats"] or 1)]
+    if code:
+        m = [p for p in cands if p["code"] == code]
+        if not m: return None, "That promo code is not valid for this trip, or the offer has ended."
+        return m[0], ""
+    auto = [p for p in cands if not p["code"]]
+    return (max(auto, key=lambda p: promo_per_seat(p, fare)), "") if auto else (None, "")
+
+def create_booking(tid, seats, names, name, phone, channel, user="", pickup_id=None, pickup_text="", drop_id=None, fare_mult=1.0, promo_code="", promos_ok=True):
     """Reserve seats. Returns (booking_row, error)."""
     t = trip_info(tid); err = sellable(t, channel == "online")
     if err: return None, err
@@ -297,6 +331,13 @@ def create_booking(tid, seats, names, name, phone, channel, user="", pickup_id=N
     fare, ferr = leg_fare(t, pickup_id if (str(pickup_id or "").isdigit()) else "", drop_id)
     if ferr: return None, ferr
     fare = round(fare * fare_mult, 2)
+    promo = None; per = 0.0
+    if promos_ok and channel == "online":
+        promo, perr = promo_pick(promo_code, t["route_id"], fare, len(seats))
+        if perr: return None, perr
+        if promo: per = promo_per_seat(promo, fare)
+    elif (promo_code or "").strip() and channel == "online": return None, "Promo codes cannot be used on connecting or return tickets."
+    full_fare = fare; fare = round(fare - per, 2)
     dname = ""; did = None
     if str(drop_id or "").isdigit():
         dr = q1("SELECT id, name FROM pickups WHERE id=?", (int(drop_id),))
@@ -313,6 +354,7 @@ def create_booking(tid, seats, names, name, phone, channel, user="", pickup_id=N
             pn = (names[i] if i < len(names) and names[i].strip() else name or "").strip()[:80]
             db.execute("INSERT INTO tickets(booking_id,trip_id,seat,pax_name,code,status,fare) VALUES (?,?,?,?,?,?,?)",
                        (bid, tid, s, pn, code(10), "held", fare))
+        if promo: db.execute("UPDATE bookings SET promo_id=?, discount=? WHERE id=?", (promo["id"], round(per * len(seats), 2), bid))
         db.commit()
     except Exception as e:
         db.rollback()

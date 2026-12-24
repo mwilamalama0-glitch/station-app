@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% from "_icons.html" import ico %}
+{% block content %}
+<div class="card"><div class="card-h"><h1>Promotions</h1><span class="muted small">Offers customers see on the home page and can use when booking online</span></div><div class="card-b">
+<form method="post" class="row" style="align-items:flex-end"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<div class="f"><label>Offer name</label><input name="title" required maxlength="80" placeholder="e.g. Festive season special" style="width:100%"></div>
+<div class="f"><label>Short description (optional)</label><input name="descr" maxlength="200" placeholder="e.g. Travel together and save" style="width:100%"></div>
+<div class="f"><label>Discount type</label><select name="kind" style="width:100%"><option value="pct">Percent off each ticket</option><option value="fixed">Kwacha off each ticket</option></select></div>
+<div class="f"><label>Discount amount</label><input name="value" type="number" step="any" min="0" required placeholder="e.g. 10" style="width:100%"></div>
+<div class="f"><label>Promo code (leave empty to apply automatically)</label><input name="code" maxlength="20" placeholder="e.g. FESTIVE10" style="width:100%;text-transform:uppercase"></div>
+<div class="f"><label>Route</label><select name="route_id" style="width:100%"><option value="">All routes</option>{% for r in routes %}<option value="{{ r.id }}">{{ r.origin }} to {{ r.dest }}</option>{% endfor %}</select></div>
+<div class="f"><label>Starts</label><input type="date" name="starts" value="{{ today }}" style="width:100%"></div>
+<div class="f"><label>Ends (optional)</label><input type="date" name="ends" style="width:100%"></div>
+<div class="f"><label>Minimum seats</label><input name="min_seats" type="number" min="1" value="1" style="width:100%"></div>
+<div class="f"><label>Limit of bookings (optional)</label><input name="max_uses" type="number" min="1" placeholder="no limit" style="width:100%"></div>
+<div class="f"><label><input type="checkbox" name="show_home" value="1" checked> Show on the home page</label></div>
+<button class="btn">Save promotion</button></form></div></div>
+<div class="card"><div class="card-h"><h2>Your promotions</h2></div><div class="card-b">
+{% if rows %}<div class="tbl-w"><table class="tbl"><tr><th>Offer</th><th>Discount</th><th>Code</th><th>Route</th><th>Dates</th><th>Used</th><th>Status</th><th></th></tr>
+{% for p in rows %}<tr><td><b>{{ p.title }}</b><div class="small muted">{{ p.descr }}</div></td><td>{% if p.kind=='pct' %}{{ '%g'|format(p.value) }}%{% else %}{{ money(p.value) }}{% endif %} off</td><td>{{ p.code or 'Automatic' }}</td><td>{% if p.o %}{{ p.o }} to {{ p.d }}{% else %}All{% endif %}</td><td>{{ p.starts or 'now' }} to {{ p.ends or 'open' }}</td><td>{{ p.used }}{% if p.max_uses %} / {{ p.max_uses }}{% endif %}</td><td><span class="tag {{ 'ok' if p.active else 'bad' }}">{{ 'Active' if p.active else 'Paused' }}</span></td>
+<td style="white-space:nowrap"><form method="post" action="{{ url_for('promos_act', pid=p.id, act='toggle') }}" style="display:inline"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm ghost">{{ 'Pause' if p.active else 'Resume' }}</button></form> <form method="post" action="{{ url_for('promos_act', pid=p.id, act='delete') }}" style="display:inline" onsubmit="return confirm('Delete this promotion? Past bookings keep their discount.')"><input type="hidden" name="_csrf" value="{{ csrf_token() }}"><button class="btn sm ghost">Delete</button></form></td></tr>{% endfor %}</table></div>
+{% else %}<p class="muted">No promotions yet. Create the first one above.</p>{% endif %}</div></div>
+{% endblock %}

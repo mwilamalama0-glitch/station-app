@@ -20,7 +20,7 @@
   function save() { try { sessionStorage.setItem(KEY, JSON.stringify(hist.slice(-30))); } catch (e) {} }
   function setChips(list) { chips.innerHTML = ''; (list || []).slice(0, 6).forEach(function (c) { var b = document.createElement('button'); b.type = 'button'; b.textContent = c; b.onclick = function () { send(c); }; chips.appendChild(b); }); }
   function speak(text, done, key) {
-    if (!spk.checked || !window.speechSynthesis) { if (done) done(); return; }
+    if (!spk.checked || !(window.speechSynthesis || window.PTVoice)) { if (done) done(); return; }
     try { if (window.StationMic) StationMic.say(text, done, key); else { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(plain(text)); u.lang = 'en-GB'; u.onend = u.onerror = function () { if (done) done(); }; speechSynthesis.speak(u); } } catch (e) { if (done) done(); }
   }
   function stopMic() { listening = false; mic.classList.remove('on'); if (rec) { try { rec.abort(); } catch (e) {} } }
@@ -35,7 +35,7 @@
     rec = new SR(); rec.lang = window.StationMic ? StationMic.lang() : 'en-ZA'; rec.interimResults = true; rec.maxAlternatives = 5; var final = '', alts = [];
     rec.onstart = function () { listening = true; mic.classList.add('on'); inp.placeholder = 'Listening...'; };
     rec.onresult = function (e) { var t = ''; for (var i = e.resultIndex; i < e.results.length; i++) { t += e.results[i][0].transcript; if (e.results[i].isFinal) { final = e.results[i][0].transcript; alts = []; for (var a = 1; a < e.results[i].length; a++) alts.push(e.results[i][a].transcript); } } inp.value = t; };
-    rec.onerror = function (e) { if (e.error === 'language-not-supported' && window.StationMic) { StationMic.setLang('en-US'); } listening = false; mic.classList.remove('on'); inp.placeholder = 'Type or tap the mic...'; if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { hf.checked = false; if (window.StationMic) StationMic.help('denied', startRec); else add('bot', 'I need microphone permission. Allow it in the browser, or type your question.'); } };
+    rec.onerror = function (e) { if (e.error === 'language-not-supported' && window.StationMic && StationMic.setting() !== 'auto') { StationMic.setLang('en-US'); } listening = false; mic.classList.remove('on'); inp.placeholder = 'Type or tap the mic...'; if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { hf.checked = false; if (window.StationMic) StationMic.help('denied', startRec); else add('bot', 'I need microphone permission. Allow it in the browser, or type your question.'); } };
     rec.onend = function () { var was = listening; listening = false; mic.classList.remove('on'); inp.placeholder = 'Type or tap the mic...'; var t = (final || inp.value || '').trim(); if (t) { misses = 0; send(t, alts); } else if (was && ++misses <= 2) add('bot', 'I did not catch that. Speak a little slower and say the town names clearly, for example <b>Lusaka to Kitwe</b>. If it keeps missing you, try another accent in the list below, or type.'); if (!t && hf.checked && panel.hidden === false && was && misses <= 2) setTimeout(listen, 600); else if (!t && misses > 2) hf.checked = false; };
     try { rec.start(); } catch (e) {}
   }
@@ -90,7 +90,7 @@
   }
   if (vsel) { vsel.onchange = function () { try { localStorage.setItem('stvoice', vsel.value); } catch (e) {} speak('Hello! This is how I sound. Is this voice friendly enough?', null, 'voicetest'); }; fillVoices(); try { speechSynthesis.addEventListener('voiceschanged', fillVoices); } catch (e) {} }
   var lsel = $('cbl');
-  if (lsel && window.StationMic) { StationMic.LANGS.forEach(function (l) { var o = document.createElement('option'); o.value = l[0]; o.textContent = 'Hears: ' + l[1]; if (l[0] === StationMic.lang()) o.selected = true; lsel.appendChild(o); }); lsel.onchange = function () { StationMic.setLang(lsel.value); add('bot', 'Okay, I will listen for <b>' + esc(lsel.options[lsel.selectedIndex].text.replace('Hears: ', '')) + '</b> English. Tap the mic and try again.'); }; }
+  if (lsel && window.StationMic) { StationMic.LANGS.forEach(function (l) { var o = document.createElement('option'); o.value = l[0]; o.textContent = 'Hears: ' + l[1]; if (l[0] === StationMic.setting()) o.selected = true; lsel.appendChild(o); }); lsel.onchange = function () { StationMic.setLang(lsel.value); add('bot', lsel.value === 'auto' ? 'Okay, I will learn how you speak and pick the best accent setting by myself. Tap the mic and talk.' : 'Okay, I will listen for <b>' + esc(lsel.options[lsel.selectedIndex].text.replace('Hears: ', '')) + '</b> English. Tap the mic and try again.'); }; }
   var greeted = false;
   function micGreet() {
     /* pressing the mic starts a voice conversation: greet out loud first, then listen */

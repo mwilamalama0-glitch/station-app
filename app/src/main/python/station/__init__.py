@@ -14,9 +14,9 @@ PICNAME = {"home": "Home page", "results": "Search results", "seats": "Choosing 
 PAGEPIC = {"trip": ("seats", "Choose your seat", "Tap a seat on the bus map."), "connect": ("seats", "Choose your seats", "Two buses, one booking."), "return_pick": ("seats", "Choose your return bus", "Going and coming back."), "return_book": ("seats", "Choose your seats", "Going and coming back."),
            "pay": ("pay", "Pay for your trip", "Approve the payment on your phone."), "ticket": ("ticket", "Ticket details", "Show the QR code at the bus door."), "find": ("find", "Find my ticket", "Use your booking number and phone."),
            "ticket_change": ("find", "Change your travel date", "Pick another bus on the same route."), "parcel_track": ("parcel", "Track a parcel", "Type your tracking number."), "lineup_board": ("lineup", "Buses loading now", "Updated every 30 seconds."),
-           "track": ("track", "Where is my bus?", "See your bus on the map."), "login": ("login", "Staff sign in", "For authorised staff only.")}
+           "track": ("track", "Where is my bus?", "See your bus on the map."), "login": ("login", "Staff sign in", "For authorised staff only."), "promos_page": ("results", "Special offers", "Save on your next trip.")}
 AMEN = {'wifi': 'Wi-Fi', 'charge': 'Phone charging', 'ac': 'Air conditioning', 'toilet': 'Toilet', 'recline': 'Reclining seats', 'tv': 'TV and music'}
-VERSION = "1.81"
+VERSION = "1.82"
 PRODUCTION = os.environ.get("STATION_ENV", "").lower() == "production"
 _hits = {}; _hl = threading.Lock()
 def _limited(key, n, secs):
@@ -322,7 +322,7 @@ def create_app(path=None):
     def book(tid):
         if _limited("book:" + (request.remote_addr or "?"), 8, 600):
             flash("Too many booking attempts from this device. Please wait a few minutes.", "err"); return redirect(url_for("trip", tid=tid))
-        b, err = C.create_booking(tid, request.form.getlist("seat"), request.form.getlist("pax"), request.form.get("name", ""), request.form.get("phone", ""), "online", pickup_id=request.form.get("pickup"), pickup_text=request.form.get("pickup_text", ""), drop_id=request.form.get("drop"))
+        b, err = C.create_booking(tid, request.form.getlist("seat"), request.form.getlist("pax"), request.form.get("name", ""), request.form.get("phone", ""), "online", pickup_id=request.form.get("pickup"), pickup_text=request.form.get("pickup_text", ""), drop_id=request.form.get("drop"), promo_code=request.form.get("promo", ""))
         if err: flash(err, "err"); return redirect(url_for("trip", tid=tid))
         return redirect(url_for("pay", ref=b["ref"]))
 
@@ -662,6 +662,53 @@ def create_app(path=None):
         return {x for row in C.seat_labels(b) for x in row}
 
     def _picdir(): return os.path.join(os.path.dirname(app.config["DB_PATH"]), "pics")
+
+    def offers(route_id=None, home=False):
+        try:
+            L = C.promos_active(route_id)
+            return [p for p in L if p["show_home"]][:8] if home else L
+        except Exception:
+            return []
+    app.jinja_env.globals["offers"] = offers
+
+    @app.route("/promos")
+    def promos_page():
+        return render_template("promos.html", offs=offers())
+
+    @app.route("/staff/promos", methods=["GET", "POST"])
+    @staff("operations")
+    def promos_admin():
+        if request.method == "POST":
+            f = request.form
+            title = (f.get("title") or "").strip()[:80]
+            try: val = float(f.get("value") or 0)
+            except Exception: val = 0
+            kind = "fixed" if f.get("kind") == "fixed" else "pct"
+            code = "".join(ch for ch in (f.get("code") or "").upper() if ch.isalnum())[:20]
+            if not title or val <= 0 or (kind == "pct" and val > 100):
+                flash("Give the offer a name and a discount (a percentage up to 100, or an amount in kwacha).", "err")
+            elif code and q1("SELECT 1 FROM promos WHERE UPPER(code)=? AND active=1", (code,)):
+                flash("That promo code is already in use. Choose another code.", "err")
+            else:
+                rid = int(f["route_id"]) if (f.get("route_id") or "").isdigit() else None
+                mx = int(f["max_uses"]) if (f.get("max_uses") or "").isdigit() and int(f["max_uses"]) > 0 else None
+                ms = int(f["min_seats"]) if (f.get("min_seats") or "").isdigit() and int(f["min_seats"]) > 0 else 1
+                ex("INSERT INTO promos(title,descr,code,kind,value,route_id,starts,ends,min_seats,max_uses,active,show_home,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?)",
+                   (title, (f.get("descr") or "").strip()[:200], code, kind, val, rid, (f.get("starts") or "")[:10], (f.get("ends") or "")[:10], ms, mx, 1 if f.get("show_home") else 0, datetime.now().strftime("%Y-%m-%d %H:%M")))
+                C.audit(session["u"], f"promotion created: {title}"); commit(); flash("Promotion saved. Customers can see it now.", "ok")
+            return redirect(url_for("promos_admin"))
+        rows = []
+        for r in q("SELECT p.*, r.origin o, r.dest d FROM promos p LEFT JOIN routes r ON r.id=p.route_id ORDER BY p.active DESC, p.id DESC"):
+            r = dict(r); r["used"] = C.promo_used(r["id"]); rows.append(r)
+        routes = q("SELECT id, origin, dest FROM routes WHERE active=1 ORDER BY origin, dest")
+        return render_template("promos_admin.html", rows=rows, routes=routes, today=datetime.now().strftime("%Y-%m-%d"))
+
+    @app.route("/staff/promos/<int:pid>/<act>", methods=["POST"])
+    @staff("operations")
+    def promos_act(pid, act):
+        if act == "toggle": ex("UPDATE promos SET active=1-IFNULL(active,0) WHERE id=?", (pid,))
+        elif act == "delete": ex("DELETE FROM promos WHERE id=?", (pid,))
+        commit(); return redirect(url_for("promos_admin"))
 
     def pagepic(key, alt=""):
         from markupsafe import Markup

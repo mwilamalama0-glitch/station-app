@@ -21,6 +21,15 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.view.Gravity;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import java.util.ArrayList;
+import java.util.Locale;
+import org.json.JSONArray;
+import org.json.JSONObject;
 import android.widget.EditText;
 import android.widget.TextView;
 import android.graphics.Color;
@@ -47,6 +56,7 @@ public class MainActivity extends AppCompatActivity {
     private static final String PREFS = "station_app";
     private static final String KEY_SERVER = "server";
     private static final int REQ_PERMS = 41;
+    private static final int REQ_MIC = 42;
     private static final String LOCAL = "http://127.0.0.1:5199";
     private static final String DEMO = "file:///android_asset/demo.html";
 
@@ -57,6 +67,12 @@ public class MainActivity extends AppCompatActivity {
     private String geoOrigin;
     private PermissionRequest pendingWebPermission;
     private boolean showingError = false;
+    private SpeechRecognizer recognizer;
+    private String pendingLang;
+    private boolean heard;
+    private TextToSpeech tts;
+    private boolean ttsReady;
+    private Runnable pendingSpeech;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -150,12 +166,15 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onPermissionRequest(PermissionRequest request) {
-                // camera for scanning tickets at the gate
-                if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+                // camera for scanning tickets at the gate, microphone for voice
+                boolean wantsMic = false;
+                for (String r : request.getResources()) if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r)) wantsMic = true;
+                String need = wantsMic ? Manifest.permission.RECORD_AUDIO : Manifest.permission.CAMERA;
+                if (ContextCompat.checkSelfPermission(MainActivity.this, need) == PackageManager.PERMISSION_GRANTED) {
                     request.grant(request.getResources());
                 } else {
                     pendingWebPermission = request;
-                    ActivityCompat.requestPermissions(MainActivity.this, new String[]{Manifest.permission.CAMERA}, REQ_PERMS);
+                    ActivityCompat.requestPermissions(MainActivity.this, new String[]{need}, REQ_PERMS);
                 }
             }
         });
@@ -166,6 +185,7 @@ public class MainActivity extends AppCompatActivity {
                 runOnUiThread(() -> askServer(false));
             }
         }, "PT");
+        web.addJavascriptInterface(new VoiceBridge(), "PTVoice");
 
         if (server().isEmpty()) {
             if (savedInstanceState == null) startLocal(); else web.restoreState(savedInstanceState);
@@ -254,6 +274,11 @@ public class MainActivity extends AppCompatActivity {
     public void onRequestPermissionsResult(int code, @NonNull String[] perms, @NonNull int[] results) {
         super.onRequestPermissionsResult(code, perms, results);
         boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+        if (code == REQ_MIC) {
+            String l = pendingLang; pendingLang = null;
+            if (ok && l != null) startListening(l); else { js("error", "not-allowed"); js("end", ""); }
+            return;
+        }
         if (geoCallback != null) {
             geoCallback.invoke(geoOrigin, ok, false);
             geoCallback = null;
@@ -267,6 +292,113 @@ public class MainActivity extends AppCompatActivity {
     @Override
     public void onBackPressed() {
         if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+    }
+
+    @Override
+    protected void onDestroy() {
+        try { if (recognizer != null) recognizer.destroy(); } catch (Throwable ignored) { }
+        try { if (tts != null) tts.shutdown(); } catch (Throwable ignored) { }
+        super.onDestroy();
+    }
+
+    /** Sends an event to the page: the web side listens in window.PTVoiceCb. */
+    private void js(String ev, String data) {
+        final String code = "window.PTVoiceCb&&PTVoiceCb(" + JSONObject.quote(ev) + "," + JSONObject.quote(data == null ? "" : data) + ")";
+        runOnUiThread(() -> web.evaluateJavascript(code, null));
+    }
+
+    /** The phone's own speech recogniser. The web view has none, so the page talks to this. */
+    private void startListening(String lang) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            pendingLang = lang;
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) { js("error", "service-not-allowed"); js("end", ""); return; }
+        try { if (recognizer != null) recognizer.destroy(); } catch (Throwable ignored) { }
+        heard = false;
+        recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+        recognizer.setRecognitionListener(new RecognitionListener() {
+            private boolean over = false;
+            private void finish() { if (!over) { over = true; js("end", ""); } }
+            @Override public void onReadyForSpeech(Bundle b) { js("start", ""); }
+            @Override public void onBeginningOfSpeech() { }
+            @Override public void onRmsChanged(float v) { }
+            @Override public void onBufferReceived(byte[] b) { }
+            @Override public void onEndOfSpeech() { }
+            @Override public void onEvent(int i, Bundle b) { }
+            @Override public void onPartialResults(Bundle b) {
+                ArrayList<String> l = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (l != null && !l.isEmpty()) js("partial", l.get(0));
+            }
+            @Override public void onResults(Bundle b) {
+                ArrayList<String> l = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                float[] c = b.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES);
+                try {
+                    JSONObject o = new JSONObject(); JSONArray a = new JSONArray(), k = new JSONArray();
+                    if (l != null) for (int i = 0; i < l.size(); i++) { a.put(l.get(i)); k.put(c != null && i < c.length ? c[i] : 0); }
+                    o.put("alts", a); o.put("conf", k);
+                    if (a.length() == 0) js("error", "no-match"); else js("result", o.toString());
+                } catch (Exception e) { js("error", "no-match"); }
+                finish();
+            }
+            @Override public void onError(int e) {
+                String m;
+                switch (e) {
+                    case SpeechRecognizer.ERROR_NETWORK_TIMEOUT: case SpeechRecognizer.ERROR_NETWORK: case SpeechRecognizer.ERROR_SERVER: m = "network"; break;
+                    case SpeechRecognizer.ERROR_AUDIO: m = "audio-capture"; break;
+                    case SpeechRecognizer.ERROR_SPEECH_TIMEOUT: m = "no-speech"; break;
+                    case SpeechRecognizer.ERROR_NO_MATCH: m = "no-match"; break;
+                    case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS: m = "not-allowed"; break;
+                    case 12: case 13: m = "language-not-supported"; break;
+                    default: m = "aborted";
+                }
+                js("error", m); finish();
+            }
+        });
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang);
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5);
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        try { recognizer.startListening(i); } catch (Throwable t) { js("error", "audio-capture"); js("end", ""); }
+    }
+
+    private void speakNow(String text, String lang, float rate, float pitch) {
+        if (tts == null) {
+            pendingSpeech = () -> speakNow(text, lang, rate, pitch);
+            tts = new TextToSpeech(this, status -> {
+                ttsReady = status == TextToSpeech.SUCCESS;
+                if (!ttsReady) { js("ttsdone", ""); return; }
+                tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                    @Override public void onStart(String id) { }
+                    @Override public void onDone(String id) { js("ttsdone", ""); }
+                    @Override public void onError(String id) { js("ttsdone", ""); }
+                });
+                Runnable r = pendingSpeech; pendingSpeech = null; if (r != null) r.run();
+            });
+            return;
+        }
+        if (!ttsReady) { pendingSpeech = () -> speakNow(text, lang, rate, pitch); return; }
+        try {
+            int r = tts.setLanguage(Locale.forLanguageTag(lang));
+            if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) tts.setLanguage(Locale.ENGLISH);
+            tts.setSpeechRate(rate); tts.setPitch(pitch);
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "pt" + System.nanoTime());
+        } catch (Throwable t) { js("ttsdone", ""); }
+    }
+
+    /** What the web page can call (window.PTVoice). */
+    private class VoiceBridge {
+        @android.webkit.JavascriptInterface public boolean available() { return SpeechRecognizer.isRecognitionAvailable(MainActivity.this); }
+        @android.webkit.JavascriptInterface public void listen(final String lang) { runOnUiThread(() -> startListening(lang == null || lang.isEmpty() ? "en-ZA" : lang)); }
+        @android.webkit.JavascriptInterface public void stopListening() { runOnUiThread(() -> { try { if (recognizer != null) recognizer.stopListening(); } catch (Throwable ignored) { } }); }
+        @android.webkit.JavascriptInterface public void cancel() { runOnUiThread(() -> { try { if (recognizer != null) recognizer.cancel(); } catch (Throwable ignored) { } }); }
+        @android.webkit.JavascriptInterface public boolean canSpeak() { return true; }
+        @android.webkit.JavascriptInterface public void speak(final String text, final String lang, final float rate, final float pitch) { runOnUiThread(() -> speakNow(text, lang == null ? "en-GB" : lang, rate, pitch)); }
+        @android.webkit.JavascriptInterface public void stopSpeak() { runOnUiThread(() -> { try { if (tts != null) tts.stop(); } catch (Throwable ignored) { } }); }
     }
 
     @Override

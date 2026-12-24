@@ -10,7 +10,7 @@ try{if(localStorage.getItem("vzs")==="0")sp.checked=false}catch(e){}
 sp.addEventListener("change",function(){try{localStorage.setItem("vzs",sp.checked?"1":"0")}catch(e){}});
 var HELP='Try saying:<br>&bull; &ldquo;Lusaka to Kitwe tomorrow&rdquo;<br>&bull; &ldquo;Buses to Kabwe on Friday&rdquo;<br>&bull; &ldquo;Seat 3A and 3B&rdquo;<br>&bull; &ldquo;My name is Mary, my number is 0971234567&rdquo;<br>&bull; &ldquo;Continue&rdquo;, &ldquo;Pay with Tingg&rdquo;, &ldquo;Pay at the station&rdquo;<br>&bull; &ldquo;Find my ticket&rdquo;, &ldquo;Buses loading now&rdquo;';
 function show(head,html,keep){clearTimeout(hideT);box.hidden=false;tt.textContent=head;hh.innerHTML=html||"";if(!keep)hideT=setTimeout(function(){if(!on)box.hidden=true},9000)}
-function say(m){show(m,"");try{if(sp.checked&&window.speechSynthesis){if(window.StationMic)StationMic.say(m);else{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(m))}}}catch(e){}}
+function say(m){show(m,"");try{if(sp.checked&&(window.speechSynthesis||window.PTVoice)){if(window.StationMic)StationMic.say(m);else{speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(m))}}}catch(e){}}
 function pad(n){return (n<10?"0":"")+n}
 function iso(d){return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())}
 function add(d,n){var x=new Date(d.getTime());x.setDate(x.getDate()+n);return x}
