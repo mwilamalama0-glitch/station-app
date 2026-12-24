@@ -21,7 +21,7 @@ def _label(c, x, y, text, value, size=15, maxw=250):
     c.setFillColor(BLK); s = _fit(c, value, DISP, size, maxw); c.setFont(DISP, s); c.drawString(x, y - 17, value)
 
 
-def make_ticket_pdf(company, station, b, t, tickets, dep_date, dep_time, money, demo=False, motto=""):
+def make_ticket_pdf(company, station, b, t, tickets, dep_date, dep_time, money, demo=False, motto="", prefix="PT"):
     buf = io.BytesIO(); c = canvas.Canvas(buf, pagesize=(W, H)); c.setTitle(f"Ticket {b['ref']}")
     for k in tickets:
         # header
@@ -52,6 +52,8 @@ def make_ticket_pdf(company, station, b, t, tickets, dep_date, dep_time, money, 
         c.setStrokeColor(BLK); c.setLineWidth(1.4); c.roundRect(436, 112, 130, 130, 6, stroke=1, fill=0); c.setLineWidth(1)
         _qr(c, k["code"], 443, 119, 116)
         c.setFillColor(BLK); c.setFont(SANS_B, 12); c.drawCentredString(501, 96, k["code"])
+        if k["serial"]:
+            c.setFillColor(GREY); c.setFont(SANS_B, 8.5); c.drawCentredString(501, 83, "S/N %s-%06d" % (prefix.strip().upper(), int(k["serial"])))
         c.setFillColor(GREY); c.setFont(SANS, 8); c.drawCentredString(501, 255, "Scan at the bus door")
         # footer
         c.setFillColor(YEL); c.rect(0, 0, W, 44, stroke=0, fill=1)

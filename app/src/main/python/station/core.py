@@ -1,6 +1,6 @@
 import secrets, string, re, json
 from datetime import datetime, timedelta
-from .db import q, q1, ex, commit, cfg, get_db
+from .db import q, q1, ex, commit, cfg, setcfg, get_db
 
 NOW = lambda: datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 ALPH = string.ascii_uppercase + string.digits
@@ -60,7 +60,7 @@ def expire_holds():
     if rows: commit()
 
 def trip_info(tid):
-    return q1("""SELECT t.*, r.origin, r.dest, r.duration_min, b.reg, b.name bus_name, b.rows, b.cols, b.aisle_after, b.capacity, COALESCE(b.capacity, b.rows*b.cols) cap
+    return q1("""SELECT t.*, r.origin, r.dest, r.duration_min, b.reg, b.amenities, b.name bus_name, b.rows, b.cols, b.aisle_after, b.capacity, COALESCE(b.capacity, b.rows*b.cols) cap
                  FROM trips t JOIN routes r ON r.id=t.route_id JOIN buses b ON b.id=t.bus_id WHERE t.id=?""", (tid,))
 
 def taken_seats(tid):
@@ -340,6 +340,15 @@ def expire_holds_inline(db):
         db.execute("UPDATE bookings SET status='expired' WHERE id=?", (r["id"],))
         db.execute("UPDATE tickets SET status='expired' WHERE booking_id=? AND status='held'", (r["id"],))
 
+def assign_serials():
+    """Give every paid ticket its own sequential serial number (never reused)."""
+    rows = q("SELECT id FROM tickets WHERE serial IS NULL AND status IN ('valid','boarded') ORDER BY id")
+    if not rows: return
+    n = max(int(cfg("serial_next", "1") or 1), (q1("SELECT COALESCE(MAX(serial),0)+1 n FROM tickets")["n"]))
+    for r in rows:
+        ex("UPDATE tickets SET serial=? WHERE id=?", (n, r["id"])); n += 1
+    setcfg("serial_next", str(n))
+
 def confirm_booking(bid, method, ext_ref="", who=""):
     b = q1("SELECT * FROM bookings WHERE id=?", (bid,))
     if not b: return False
@@ -359,6 +368,7 @@ def confirm_booking(bid, method, ext_ref="", who=""):
         ex("UPDATE tickets SET status='valid' WHERE booking_id=? AND status IN ('held','expired')", (lk["id"],))
         ex("UPDATE bookings SET status='paid', pay_method=? WHERE id=?", (method, lk["id"]))
     ex("UPDATE payments SET status='success', ext_ref=COALESCE(NULLIF(?,''),ext_ref) WHERE booking_id=? AND status='pending'", (ext_ref, bid))
+    assign_serials()
     commit()
     send_ticket_sms(bid)
     return True

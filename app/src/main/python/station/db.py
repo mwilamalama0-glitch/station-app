@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, 
 """
 
 DEFAULTS = {
-    "theme": "night", "mode": "dark",
+    "theme": "night", "mode": "dark", "serial_prefix": "PT", "serial_next": "1", "ticket_style": "classic", "luggage_note": "",
     "company": "Power Tools Logistics", "motto": "Culture of Continuous Improvement", "station": "Intercity Bus Station", "counter_cash": "1", "pay_later": "1", "pay_later_cutoff_min": "60", "pay_later_max": "2", "station_lat": "", "station_lng": "",
     "currency": "K", "hold_minutes": "10", "max_seats": "6", "refund_pct": "90", "refund_cutoff_hours": "2",
     "gateway": "test", "public_url": "http://localhost:5100",
@@ -76,6 +76,15 @@ def init(app):
         pc = [r["name"] for r in db.execute("PRAGMA table_info(parcels)").fetchall()]
         for col_, typ_ in (("level", "TEXT"), ("origin", "TEXT"), ("dest", "TEXT"), ("pin", "TEXT"), ("delivered_at", "TEXT"), ("place", "TEXT"), ("service", "TEXT"), ("pickup_addr", "TEXT"), ("deliver_addr", "TEXT"), ("value", "REAL")):
             if col_ not in pc: db.execute(f"ALTER TABLE parcels ADD COLUMN {col_} {typ_}")
+        tcols = [r["name"] for r in db.execute("PRAGMA table_info(tickets)").fetchall()]
+        if "serial" not in tcols: db.execute("ALTER TABLE tickets ADD COLUMN serial INTEGER")
+        db.execute("CREATE UNIQUE INDEX IF NOT EXISTS ux_serial ON tickets(serial) WHERE serial IS NOT NULL")
+        _n = (db.execute("SELECT COALESCE(MAX(serial),0)+1 n FROM tickets").fetchone()["n"])
+        for _r in db.execute("SELECT id FROM tickets WHERE serial IS NULL AND status NOT IN ('held','expired') ORDER BY id").fetchall():
+            db.execute("UPDATE tickets SET serial=? WHERE id=?", (_n, _r["id"])); _n += 1
+        db.execute("INSERT OR IGNORE INTO settings(k,v) VALUES ('serial_next','1')")
+        db.execute("UPDATE settings SET v=? WHERE k='serial_next' AND CAST(v AS INTEGER)<?", (str(_n), _n))
+        if "amenities" not in buscols: db.execute("ALTER TABLE buses ADD COLUMN amenities TEXT DEFAULT ''")
         if "link_kind" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN link_kind TEXT")
         if "drop_name" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN drop_name TEXT")
         if "drop_id" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN drop_id INTEGER")

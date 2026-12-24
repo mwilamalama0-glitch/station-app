@@ -9,7 +9,8 @@ from .db import q, q1, ex, commit, cfg, setcfg
 from . import core as C, gateway as G, chatbot as CB, tts as TTS
 
 from . import i18n as I18N
-VERSION = "1.73"
+AMEN = {'wifi': 'Wi-Fi', 'charge': 'Phone charging', 'ac': 'Air conditioning', 'toilet': 'Toilet', 'recline': 'Reclining seats', 'tv': 'TV and music'}
+VERSION = "1.74"
 PRODUCTION = os.environ.get("STATION_ENV", "").lower() == "production"
 _hits = {}; _hl = threading.Lock()
 def _limited(key, n, secs):
@@ -108,7 +109,7 @@ def create_app(path=None):
 
     @app.context_processor
     def _ctx():
-        return dict(LANGS=I18N.LANGS, lang=request.cookies.get('lang','en'), tts_on=TTS.enabled, voice_towns=voice_towns, story_towns=story_towns, csrf_token=csrf, cfg=cfg, me=session.get("u"), role=session.get("role"), VERSION=VERSION, money=lambda x: f"{cfg('currency','K')}{(x or 0):,.2f}",
+        return dict(AMEN=AMEN, LANGS=I18N.LANGS, lang=request.cookies.get('lang','en'), tts_on=TTS.enabled, voice_towns=voice_towns, story_towns=story_towns, csrf_token=csrf, cfg=cfg, me=session.get("u"), role=session.get("role"), VERSION=VERSION, money=lambda x: f"{cfg('currency','K')}{(x or 0):,.2f}",
                     tingg_on=lambda: True, tingg_logo=os.path.exists(os.path.join(app.static_folder, "tingg-logo.png")),
                     dep_date=lambda s: datetime.strptime(s[:10], "%Y-%m-%d").strftime("%a %d %b %Y"),
                     dmy=lambda s: (datetime.strptime(s[:10], "%Y-%m-%d").strftime("%d/%m/%Y") + (" " + s[11:16] if len(s) > 10 else "")) if s else "")
@@ -141,6 +142,7 @@ def create_app(path=None):
     app.jinja_env.globals["qr"] = qr_svg
     app.jinja_env.globals["ob_on"] = C.overbook_on
     app.jinja_env.filters["seatname"] = C.seatname
+    app.jinja_env.filters["sn"] = lambda n: ((cfg("serial_prefix") or "PT").strip().upper() + "-" + "%06d" % int(n)) if n else ""
 
     # ====================================================== PUBLIC
     @app.route("/")
@@ -158,7 +160,7 @@ def create_app(path=None):
         rdate = request.args.get("rdate", "")
         trips = []
         if request.args and via != "connect":
-            sql = """SELECT t.*, r.origin, r.dest, r.duration_min, b.reg, COALESCE(b.capacity,b.rows*b.cols) cap,
+            sql = """SELECT t.*, r.origin, r.dest, r.duration_min, b.reg, b.amenities, COALESCE(b.capacity,b.rows*b.cols) cap,
                      (SELECT COUNT(*) FROM tickets k WHERE k.trip_id=t.id AND k.status IN ('held','valid','boarded')) used
                      FROM trips t JOIN routes r ON r.id=t.route_id JOIN buses b ON b.id=t.bus_id
                      WHERE t.status='open' AND t.online=1 AND t.dep_at>=? AND (?='' OR substr(t.dep_at,1,10)=?) ORDER BY t.dep_at LIMIT 400"""
@@ -250,7 +252,7 @@ def create_app(path=None):
         if not la: return None, out
         try: arr = C._reach(a, la[1][1]).strftime("%Y-%m-%d %H:%M")
         except Exception: arr = a["dep_at"]
-        rows = q("""SELECT t.*, r.origin, r.dest, r.duration_min, b.reg, COALESCE(b.capacity,b.rows*b.cols) cap,
+        rows = q("""SELECT t.*, r.origin, r.dest, r.duration_min, b.reg, b.amenities, COALESCE(b.capacity,b.rows*b.cols) cap,
                  (SELECT COUNT(*) FROM tickets k WHERE k.trip_id=t.id AND k.status IN ('held','valid','boarded')) used
                  FROM trips t JOIN routes r ON r.id=t.route_id JOIN buses b ON b.id=t.bus_id
                  WHERE t.status='open' AND (t.online=1 OR ?=1) AND t.dep_at>? AND (?='' OR substr(t.dep_at,1,10)=?) ORDER BY t.dep_at LIMIT 400""", (1 if counter else 0, max(a["dep_at"], arr), rdate, rdate))
@@ -521,7 +523,7 @@ def create_app(path=None):
         from .ticketpdf import make_ticket_pdf
         money = lambda x: f"{cfg('currency','K')}{(x or 0):,.2f}"
         d = datetime.strptime(t["dep_at"][:10], "%Y-%m-%d").strftime("%a %d %b %Y")
-        pdf = make_ticket_pdf(cfg("company"), cfg("station"), b, t, tks, d, t["dep_at"][11:16], money, demo=bool(q1("SELECT 1 FROM payments WHERE booking_id=? AND provider='test'", (b["id"],))))
+        pdf = make_ticket_pdf(cfg("company"), cfg("station"), b, t, tks, d, t["dep_at"][11:16], money, prefix=(cfg("serial_prefix") or "PT"), demo=bool(q1("SELECT 1 FROM payments WHERE booking_id=? AND provider='test'", (b["id"],))))
         return Response(pdf, mimetype="application/pdf", headers={"Content-Disposition": f"attachment; filename=ticket-{b['ref']}.pdf"})
 
     @app.route("/t/<ref>.ics")
@@ -579,7 +581,7 @@ def create_app(path=None):
         C.expire_holds(); today = date.today().isoformat()
         k = q1("""SELECT COUNT(*) n, COALESCE(SUM(fare),0) v FROM tickets k JOIN bookings b ON b.id=k.booking_id WHERE k.status IN ('valid','boarded') AND substr(b.created_at,1,10)=?""", (today,))
         on = q1("""SELECT COALESCE(SUM(k.fare),0) v, COUNT(*) n FROM tickets k JOIN bookings b ON b.id=k.booking_id WHERE k.status IN ('valid','boarded') AND b.channel='online' AND substr(b.created_at,1,10)=?""", (today,))
-        trips = q("""SELECT t.*, r.origin, r.dest, b.reg, COALESCE(b.capacity,b.rows*b.cols) cap, (SELECT COUNT(*) FROM tickets k WHERE k.trip_id=t.id AND k.status IN ('valid','boarded')) sold,
+        trips = q("""SELECT t.*, r.origin, r.dest, b.reg, b.amenities, COALESCE(b.capacity,b.rows*b.cols) cap, (SELECT COUNT(*) FROM tickets k WHERE k.trip_id=t.id AND k.status IN ('valid','boarded')) sold,
                      (SELECT COUNT(*) FROM tickets k WHERE k.trip_id=t.id AND k.status='boarded') boarded FROM trips t JOIN routes r ON r.id=t.route_id JOIN buses b ON b.id=t.bus_id
                      WHERE substr(t.dep_at,1,10)>=? ORDER BY t.dep_at LIMIT 25""", (today,))
         par = q1("SELECT COUNT(*) c FROM parcels WHERE status IN ('received','loaded')")["c"]
@@ -674,7 +676,7 @@ def create_app(path=None):
                             WHERE t.bus_id=? AND k.status IN ('held','valid','boarded') AND t.status<>'cancelled' AND t.dep_at>=?""", (bid, datetime.now().strftime("%Y-%m-%d %H:%M")))
                 bad = sorted(u["seat"] for u in used if not C.is_extra(u["seat"]) and u["seat"] not in labels)
                 if bad: raise ValueError("Seats " + ", ".join(bad) + " are already sold on coming trips and would not exist in this layout. Move those passengers first.")
-                ex("UPDATE buses SET reg=?, name=?, rows=?, cols=?, aisle_after=?, capacity=? WHERE id=?", (reg, f.get("name", "").strip(), r, c_, ai, new["capacity"], bid))
+                ex("UPDATE buses SET reg=?, name=?, rows=?, cols=?, aisle_after=?, capacity=?, amenities=? WHERE id=?", (reg, f.get("name", "").strip(), r, c_, ai, new["capacity"], ",".join(a for a in f.getlist("amen") if a in AMEN), bid))
                 C.audit(session["u"], f"bus edited {reg}"); commit(); flash("Bus saved.", "ok")
                 return redirect(url_for("setup") + "#buses")
             except Exception as e:
@@ -928,7 +930,7 @@ def create_app(path=None):
                 else: ex("UPDATE trips SET status='cancelled' WHERE id=?", (f["id"],)); commit()
             elif a == "online": ex("UPDATE trips SET online=1-online WHERE id=?", (f["id"],)); commit()
             return redirect(url_for("trips"))
-        rows = q("""SELECT t.*, r.origin, r.dest, b.reg, COALESCE(b.capacity,b.rows*b.cols) cap,(SELECT COUNT(*) FROM tickets k WHERE k.trip_id=t.id AND k.status IN ('valid','boarded')) sold
+        rows = q("""SELECT t.*, r.origin, r.dest, b.reg, b.amenities, COALESCE(b.capacity,b.rows*b.cols) cap,(SELECT COUNT(*) FROM tickets k WHERE k.trip_id=t.id AND k.status IN ('valid','boarded')) sold
                     FROM trips t JOIN routes r ON r.id=t.route_id JOIN buses b ON b.id=t.bus_id WHERE substr(t.dep_at,1,10)>=? ORDER BY t.dep_at LIMIT 200""", ((date.today() - timedelta(days=1)).isoformat(),))
         return render_template("trips.html", rows=rows, routes=q("SELECT * FROM routes WHERE active=1 ORDER BY origin,dest"), buses=q("SELECT * FROM buses WHERE active=1 ORDER BY reg"), today=date.today().isoformat())
 
@@ -938,7 +940,7 @@ def create_app(path=None):
     def sell(tid=None):
         C.expire_holds()
         if tid is None:
-            rows = q("""SELECT t.*, r.origin, r.dest, b.reg, COALESCE(b.capacity,b.rows*b.cols) cap,(SELECT COUNT(*) FROM tickets k WHERE k.trip_id=t.id AND k.status IN ('held','valid','boarded')) used
+            rows = q("""SELECT t.*, r.origin, r.dest, b.reg, b.amenities, COALESCE(b.capacity,b.rows*b.cols) cap,(SELECT COUNT(*) FROM tickets k WHERE k.trip_id=t.id AND k.status IN ('held','valid','boarded')) used
                         FROM trips t JOIN routes r ON r.id=t.route_id JOIN buses b ON b.id=t.bus_id WHERE t.status='open' AND t.dep_at>=? ORDER BY t.dep_at LIMIT 60""", (datetime.now().strftime("%Y-%m-%d %H:%M"),))
             pl = {}
             for r_ in q("SELECT origin, dest FROM routes WHERE active=1"):
@@ -979,6 +981,9 @@ def create_app(path=None):
         if request.method == "POST" and request.form.get("code"):
             code = request.form["code"].strip().upper().split("/")[-1]
             tk = q1("SELECT * FROM tickets WHERE code=?", (code,))
+            if not tk:
+                m_ = re.fullmatch(r"(?:%s-?)?0*(\d{1,9})" % re.escape((cfg("serial_prefix") or "PT").strip().upper()), request.form["code"].strip().upper().replace(" ", ""))
+                if m_: tk = q1("SELECT * FROM tickets WHERE serial=?", (int(m_.group(1)),))
             if not tk:                       # a passenger with only an SMS: booking reference, then (if several seats) the seat, e.g. "K7M2PQ4 3A" or "K7M2PQ4 EX1"
                 parts = request.form["code"].strip().upper().split()
                 bkg = q1("SELECT id FROM bookings WHERE ref=?", (parts[0],)) if parts else None
