@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, 
 
 DEFAULTS = {
     "theme": "night", "mode": "dark", "serial_prefix": "PT", "serial_next": "1", "ticket_style": "classic", "luggage_note": "",
-    "company": "Power Tools Logistics", "motto": "Culture of Continuous Improvement", "station": "Intercity Bus Station", "counter_cash": "1", "pay_later": "1", "pay_later_cutoff_min": "60", "pay_later_max": "2", "station_lat": "", "station_lng": "",
+    "company": "Power Tools Logistics", "motto": "Culture of Continuous Development", "station": "Intercity Bus Station", "counter_cash": "1", "pay_later": "1", "pay_later_cutoff_min": "60", "pay_later_max": "2", "station_lat": "", "station_lng": "",
     "currency": "K", "hold_minutes": "10", "max_seats": "6", "refund_pct": "90", "refund_cutoff_hours": "2",
     "gateway": "test", "public_url": "http://localhost:5100",
     "tingg_client_id": "", "tingg_api_key": "", "tingg_env": "sandbox", "tingg_client_secret": "", "tingg_service_code": "", "tingg_base": "", "tingg_code_mtn": "", "tingg_code_airtel": "", "tingg_code_zamtel": "",
@@ -91,6 +91,7 @@ def init(app):
         if "pickup_time" not in bcols: db.execute("ALTER TABLE bookings ADD COLUMN pickup_time TEXT")
         for k, v in DEFAULTS.items():
             db.execute("INSERT OR IGNORE INTO settings(k,v) VALUES (?,?)", (k, v))
+        db.execute("UPDATE settings SET v='Culture of Continuous Development' WHERE k='motto' AND v='Culture of Continuous Improvement'")
         if not db.execute("SELECT 1 FROM settings WHERE k='api_token' AND v<>''").fetchone():
             db.execute("UPDATE settings SET v=? WHERE k='api_token'", (secrets.token_urlsafe(24),))
         db.commit()

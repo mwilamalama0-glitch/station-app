@@ -16,7 +16,7 @@ PAGEPIC = {"trip": ("seats", "Choose your seat", "Tap a seat on the bus map."), 
            "ticket_change": ("find", "Change your travel date", "Pick another bus on the same route."), "parcel_track": ("parcel", "Track a parcel", "Type your tracking number."), "lineup_board": ("lineup", "Buses loading now", "Updated every 30 seconds."),
            "track": ("track", "Where is my bus?", "See your bus on the map."), "login": ("login", "Staff sign in", "For authorised staff only.")}
 AMEN = {'wifi': 'Wi-Fi', 'charge': 'Phone charging', 'ac': 'Air conditioning', 'toilet': 'Toilet', 'recline': 'Reclining seats', 'tv': 'TV and music'}
-VERSION = "1.76"
+VERSION = "1.77"
 PRODUCTION = os.environ.get("STATION_ENV", "").lower() == "production"
 _hits = {}; _hl = threading.Lock()
 def _limited(key, n, secs):
