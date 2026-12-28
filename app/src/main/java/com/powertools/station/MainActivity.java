@@ -63,6 +63,7 @@ public class MainActivity extends AppCompatActivity {
     private WebView web;
     private SwipeRefreshLayout swipe;
     private ProgressBar bar;
+    private View splash;
     private GeolocationPermissions.Callback geoCallback;
     private String geoOrigin;
     private PermissionRequest pendingWebPermission;
@@ -93,6 +94,9 @@ public class MainActivity extends AppCompatActivity {
         bar.setMax(100);
         bar.setVisibility(View.GONE);
         root.addView(bar, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 8));
+        splash = buildSplash();
+        root.addView(splash, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        splash.postDelayed(this::hideSplash, 12000);
         setContentView(root);
 
         WebSettings s = web.getSettings();
@@ -134,6 +138,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onPageFinished(WebView v, String url) {
                 bar.setVisibility(View.GONE);
+                v.postDelayed(MainActivity.this::hideSplash, 350);
             }
 
             @Override
@@ -219,6 +224,67 @@ public class MainActivity extends AppCompatActivity {
                 web.loadUrl(up ? LOCAL : DEMO);
             });
         }).start();
+    }
+
+    private View buildSplash() {
+        final float d = getResources().getDisplayMetrics().density;
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFF1B0E5C, 0xFF0B0916, 0xFF07060D});
+        FrameLayout f = new FrameLayout(this) {
+            private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            @Override protected void dispatchDraw(android.graphics.Canvas c) {
+                p.setStyle(android.graphics.Paint.Style.STROKE);
+                p.setStrokeWidth(78 * d);
+                p.setColor(0x884A1CFF);
+                c.drawCircle(70 * d, 30 * d, 250 * d, p);           // violet arc, as on the menu
+                p.setStyle(android.graphics.Paint.Style.FILL);
+                p.setColor(0x557A52FF);
+                int w = getWidth(), h = getHeight();
+                for (float y = h * 0.55f; y < h; y += 18 * d)        // dotted mesh
+                    for (float x = 9 * d; x < w; x += 18 * d) c.drawCircle(x, y, 1.3f * d, p);
+                super.dispatchDraw(c);
+            }
+        };
+        f.setWillNotDraw(false);
+        f.setBackground(bg);
+        android.widget.LinearLayout col = new android.widget.LinearLayout(this);
+        col.setOrientation(android.widget.LinearLayout.VERTICAL);
+        col.setGravity(android.view.Gravity.CENTER);
+        android.widget.ImageView logo = new android.widget.ImageView(this);
+        logo.setImageResource(R.mipmap.ic_launcher);
+        col.addView(logo, new android.widget.LinearLayout.LayoutParams((int) (112 * d), (int) (112 * d)));
+        TextView name = new TextView(this);
+        name.setText("POWER TOOLS LOGISTICS");
+        name.setTextColor(0xFFFFD52E); name.setTextSize(18); name.setTypeface(null, android.graphics.Typeface.BOLD);
+        name.setGravity(android.view.Gravity.CENTER); name.setPadding(0, (int) (22 * d), 0, (int) (4 * d));
+        col.addView(name);
+        TextView mot = new TextView(this);
+        mot.setText("Culture of Continuous Improvement");
+        mot.setTextColor(0xCCFFFFFF); mot.setTextSize(13); mot.setTypeface(null, android.graphics.Typeface.ITALIC);
+        mot.setGravity(android.view.Gravity.CENTER);
+        col.addView(mot);
+        TextView msg = new TextView(this);
+        msg.setText("Getting your bus station ready...");
+        msg.setTextColor(0x99FFFFFF); msg.setTextSize(13); msg.setGravity(android.view.Gravity.CENTER);
+        msg.setPadding(0, (int) (28 * d), 0, (int) (10 * d));
+        col.addView(msg);
+        ProgressBar pb = new ProgressBar(this);
+        pb.getIndeterminateDrawable().setColorFilter(0xFFFFD52E, android.graphics.PorterDuff.Mode.SRC_IN);
+        col.addView(pb, new android.widget.LinearLayout.LayoutParams((int) (36 * d), (int) (36 * d)));
+        f.addView(col, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.CENTER));
+        TextView by = new TextView(this);
+        by.setText("Powered by Valinor"); by.setTextColor(0x88FFFFFF); by.setTextSize(11);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
+        lp.bottomMargin = (int) (28 * d);
+        f.addView(by, lp);
+        f.setClickable(true);
+        return f;
+    }
+
+    private void hideSplash() {
+        if (splash == null) return;
+        final View s = splash; splash = null;
+        s.animate().alpha(0f).setDuration(350).withEndAction(() -> s.setVisibility(View.GONE)).start();
     }
 
     private String base() { return server().isEmpty() ? LOCAL : server(); }

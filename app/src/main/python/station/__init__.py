@@ -17,7 +17,7 @@ PAGEPIC = {"trip": ("seats", "Choose your seat", "Tap a seat on the bus map."), 
            "track": ("track", "Where is my bus?", "See your bus on the map."), "login": ("login", "Staff sign in", "For authorised staff only."), "promos_page": ("promos", "Special offers", "Save on your next trip.")}
 PHOTO_SLIDES = {"family"}
 # every page starts on its own picture, then fades through a different set
-SLIDES = {"home": ["station", "lineup", "bus_green", "city"],
+SLIDES = {"home": ["family"],
           "results": ["city", "bus_dawn", "lineup", "station"],
           "seats": ["coach", "bus_dawn", "t_seats", "bus_night"],
           "pay": ["pay_city", "ticket", "t_pay", "bus_night"],
@@ -29,7 +29,7 @@ SLIDES = {"home": ["station", "lineup", "bus_green", "city"],
           "login": ["t_login", "bus_night", "station"],
           "promos": ["promo", "city", "ticket", "bus_green"]}
 AMEN = {'wifi': 'Wi-Fi', 'charge': 'Phone charging', 'ac': 'Air conditioning', 'toilet': 'Toilet', 'recline': 'Reclining seats', 'tv': 'TV and music'}
-VERSION = "1.91"
+VERSION = "1.92"
 PRODUCTION = os.environ.get("STATION_ENV", "").lower() == "production"
 _hits = {}; _hl = threading.Lock()
 def _limited(key, n, secs):
