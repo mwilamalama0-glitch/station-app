@@ -144,3 +144,62 @@ function PTwelcome(){try{sessionStorage.removeItem('ptstep')}catch(e){}document.
 (function(){var w=document.querySelectorAll('.pgb-i.slides,.hero-img.slides');if(!w.length)return;var calm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 w.forEach(function(box){var im=box.querySelectorAll('img');if(im.length<2||calm)return;var i=0;im.forEach(function(x,n){if(x.classList.contains('on'))i=n});
 setInterval(function(){if(document.hidden)return;im[i].classList.remove('on');i=(i+1)%im.length;im[i].classList.add('on')},5500)})})();
+
+/* v1.90 bus-app extras: swap, recent searches, time chips, badges, seat bar, countdown */
+(function(){
+var $=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
+function ls(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||"null");localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
+/* 1. swap + recent searches on the search form */
+var sb=$("#sb");
+if(sb&&$("select[name=from]",sb)&&$("select[name=to]",sb)){
+ var fs=$("select[name=from]",sb),ts=$("select[name=to]",sb),sfs=fs.closest(".sf"),sts=ts.closest(".sf");
+ function setv(s,v){var ok=false;[].forEach.call(s.options,function(o){if(o.value===v||o.text===v)ok=true});s.value=ok?v:"";s.dispatchEvent(new Event("change",{bubbles:true}))}
+ var sw=document.createElement("button");sw.type="button";sw.className="swap";sw.setAttribute("aria-label","Swap From and To");sw.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>';
+ sts.parentNode.insertBefore(sw,sts);
+ sw.onclick=function(){var a=fs.value,b=ts.value;setv(fs,b);setv(ts,a);sw.classList.add("spin");setTimeout(function(){sw.classList.remove("spin")},400)};
+ sb.addEventListener("submit",function(){if(!fs.value||!ts.value)return;var r=(ls("ptrecent")||[]).filter(function(x){return !(x.f===fs.value&&x.t===ts.value)});r.unshift({f:fs.value,t:ts.value});ls("ptrecent",r.slice(0,4))});
+ var rc=ls("ptrecent")||[];
+ if(rc.length){var w=document.createElement("div");w.className="recent";w.innerHTML='<span>Recent</span>';
+  rc.forEach(function(x){var b=document.createElement("button");b.type="button";b.className="chip";b.textContent=x.f+" \u2192 "+x.t;b.onclick=function(){setv(fs,x.f);setv(ts,x.t);sb.scrollIntoView({behavior:"smooth",block:"center"})};w.appendChild(b)});
+  sb.parentNode.insertBefore(w,sb)}
+}
+/* 2. results: time-of-day chips and Cheapest / Fastest badges */
+var rl=$("#rlist"),sbar=$(".sortbar");
+if(rl&&sbar){
+ var cks=$$(".f-time");
+ if(cks.length){var tc=document.createElement("div");tc.className="tchips";tc.innerHTML='<span>Leaves</span>';
+  [["m","Morning","5-12"],["a","Afternoon","12-5"],["e","Evening","5-9"],["n","Night","9-5"]].forEach(function(x){var b=document.createElement("button");b.type="button";b.className="chip";b.dataset.k=x[0];b.innerHTML=x[1]+' <small>'+x[2]+'</small>';
+   b.onclick=function(){var c=cks.filter(function(c){return c.value===x[0]})[0];if(c){c.checked=!c.checked;c.dispatchEvent(new Event("change",{bubbles:true}));b.classList.toggle("on",c.checked)}};tc.appendChild(b)});
+  sbar.parentNode.insertBefore(tc,sbar.nextSibling);
+  cks.forEach(function(c){c.addEventListener("change",function(){var b=$('.tchips .chip[data-k="'+c.value+'"]');if(b)b.classList.toggle("on",c.checked)})});
+  var rs0=$("#f-reset");if(rs0)rs0.addEventListener("click",function(){$$(".tchips .chip").forEach(function(b){b.classList.remove("on")})})}
+ var rs=$$(".res");
+ if(rs.length>1){var mf=1e12,md=1e12;rs.forEach(function(r){var f=+r.dataset.fare,d=+r.dataset.dur;if(f<mf)mf=f;if(d>0&&d<md)md=d});
+  rs.forEach(function(r){var box=$(".r-co",r);if(!box)return;var add=function(t,c){var s=document.createElement("em");s.className="rbd "+c;s.textContent=t;box.appendChild(s)};
+   if(+r.dataset.fare===mf)add("Cheapest","c");if(md<1e12&&+r.dataset.dur===md)add("Fastest","f")})}
+}
+/* 3. seat page: sticky summary bar */
+var bf=$("#bf");
+if(bf&&bf.dataset.fare!==undefined&&$$("input[name=seat]",bf).length){
+ var bar=document.createElement("div");bar.className="sbk";bar.hidden=true;bar.innerHTML='<div><small></small><b></b></div><button type="button" class="btn">Continue</button>';document.body.appendChild(bar);
+ var fare=parseFloat(bf.dataset.fare)||0,part=bf.dataset.part==="1",cur=bf.dataset.cur||"K";
+ function upd(){var s=$$("input[name=seat]:checked",bf).map(function(c){return c.value.replace(/^EX/,"+")});
+  bar.hidden=!s.length;if(!s.length){document.body.classList.remove("hasbar");return}
+  $("small",bar).textContent=s.length+(s.length>1?" seats: ":" seat: ")+s.join(", ");
+  var per=fare;if(part&&typeof LEG!=="undefined"){var pk=bf.querySelector("input[name=pickup]:checked")||bf.querySelector("select[name=pickup]"),v=pk?pk.value:"",b0=(/^\d+$/.test(v)&&LEG.pts[v]!=null)?LEG.pts[v]:0,d=document.getElementById("drop"),dv=d?d.value:"end",e=(dv==="end")?LEG.total:LEG.pts[dv];per=(e!=null&&e>b0+.5)?(e-b0):0}
+  $("b",bar).textContent=per?cur+(per*s.length).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2}):"Price shown at payment";document.body.classList.add("hasbar")}
+ bf.addEventListener("change",upd);upd();
+ $(".btn",bar).onclick=function(){var n=$("input[name=name]",bf),p=$("input[name=phone]",bf);if(n&&p&&n.value.trim()&&p.value.trim()&&bf.reportValidity()){bf.requestSubmit()}else{var d=$("#dt");if(d)d.scrollIntoView({behavior:"smooth",block:"start"});if(n&&!n.value.trim())setTimeout(function(){n.focus({preventScroll:true})},500)}}
+}
+/* 4. ticket: countdown to departure */
+var cd=$("#cdn");
+if(cd){var m=(cd.dataset.dep||"").match(/(\d+)-(\d+)-(\d+)[ T](\d+):(\d+)/);
+ if(m){var dep=new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5]).getTime();
+  function tick(){var ms=dep-Date.now(),h=3600000;cd.hidden=false;
+   if(ms<-6*h){cd.hidden=true;return}
+   if(ms<0){cd.innerHTML='<b>Your bus has left</b>';cd.classList.add("late");return}
+   if(ms<30*60000){cd.innerHTML='<small>Boarding time</small><b>Departs in '+Math.max(1,Math.round(ms/60000))+' min</b>';cd.classList.add("soon");return}
+   var d=Math.floor(ms/(24*h)),hh=Math.floor(ms%(24*h)/h),mm=Math.floor(ms%h/60000);
+   cd.innerHTML='<small>Your bus leaves in</small><b>'+(d?d+'d ':'')+hh+'h '+mm+'m</b>'}
+  tick();setInterval(tick,30000)}}
+})();

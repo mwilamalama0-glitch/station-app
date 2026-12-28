@@ -1134,3 +1134,26 @@ body.stf.lm .top a.on{color:#4a1cff}
 td:last-child{white-space:normal}td:last-child form{display:inline}
 .stq .bt{padding-right:14px}.stq .bt-low small{max-width:70%}.stq .bt-go{width:36px;height:36px;font-size:17px}
 body.stf.nt .top .tools{display:flex}
+
+/* ===== v1.90 bus-app extras ===== */
+.swap{display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:-14px auto -14px;border-radius:50%;border:0;cursor:pointer;background:#ffd52e;color:#0b0a12;box-shadow:0 6px 18px rgba(255,213,46,.4);position:relative;z-index:3;transition:transform .35s;flex:0 0 auto}
+.swap.spin{transform:rotate(180deg)}
+.sbar .swap{align-self:center}
+.recent,.tchips{display:flex;gap:8px;align-items:center;overflow-x:auto;scrollbar-width:none;margin:0 0 12px;max-width:960px;padding:2px}
+.recent{margin:14px auto 8px}.recent::-webkit-scrollbar,.tchips::-webkit-scrollbar{display:none}
+.recent>span,.tchips>span{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.6;flex:none}
+.recent .chip,.tchips .chip{flex:none;white-space:nowrap;cursor:pointer;padding:8px 14px;border-radius:999px;border:1px solid rgba(122,82,255,.5);background:rgba(122,82,255,.1);color:inherit;font-weight:600;font-size:13px}
+.tchips .chip small{opacity:.65;font-weight:500}
+.tchips .chip.on{background:#7a52ff;border-color:#7a52ff;color:#fff;box-shadow:0 0 16px rgba(122,82,255,.55)}
+.rbd{display:inline-block;margin:4px 6px 0 0;padding:2px 9px;border-radius:999px;font-style:normal;font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.rbd.c{background:#ffd52e;color:#1a1000}.rbd.f{background:#7a52ff;color:#fff}
+.r-co{flex-wrap:wrap}
+.sbk{position:fixed;left:14px;right:14px;bottom:96px;z-index:60;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 14px 12px 18px;border-radius:22px;background:linear-gradient(155deg,#5a28ff,#3a0fd0);color:#fff;box-shadow:0 14px 36px rgba(74,28,255,.55),0 0 0 1px rgba(255,255,255,.18);animation:sbkin .3s}
+.sbk[hidden]{display:none}.sbk small{display:block;font-size:12px;opacity:.85}.sbk b{font-family:Montserrat,sans-serif;font-size:19px}
+.sbk .btn{white-space:nowrap}@keyframes sbkin{from{transform:translateY(20px);opacity:0}}
+@media(min-width:760px){.sbk{left:50%;right:auto;width:560px;transform:translateX(-50%);animation:none}}
+.cdn{margin:0 0 14px;padding:16px 20px;border-radius:22px;background:linear-gradient(155deg,#5a28ff,#3a0fd0);color:#fff;box-shadow:0 12px 30px rgba(74,28,255,.4);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.cdn[hidden]{display:none}.cdn small{font-size:12px;letter-spacing:.1em;text-transform:uppercase;opacity:.85}.cdn b{font-family:Montserrat,sans-serif;font-size:24px;font-variant-numeric:tabular-nums}
+.cdn.soon{background:linear-gradient(155deg,#f5b800,#d98f00);color:#1a1000}.cdn.late{background:#2b2a35;color:#cfc2ff}
+body.lm .recent .chip,body.lm .tchips .chip{color:#241a66}body.lm .tchips .chip.on{color:#fff}
+body.hasbar #vz,body.hasbar .vz,body.hasbar #cb{display:none!important}

@@ -1,5 +1,6 @@
 {% extends "base.html" %}{% from "_ticket_card.html" import card with context %}{% block content %}
 <div class="no-print tkt-hero"><div><h1>{{ 'You are booked!' if live else 'Your booking' }}</h1><p class="muted">{{ t.origin }} to {{ t.dest }} &middot; {{ dep_date(t.dep_at) }} at {{ t.dep_at[11:16] }} &middot; booking <b>{{ b.ref }}</b></p></div></div>
+<div class="no-print cdn" id="cdn" data-dep="{{ t.dep_at }}" hidden></div>
 {% if request.args.get('paid') %}<div id="paidok" class="paidok"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="M15 27l8 8 15-17"/></svg><div><b>Payment received</b><span>Your seats are confirmed. Your ticket is below.</span></div><div class="conf" aria-hidden="true">{% for i in range(22) %}<s style="--i:{{ i }}"></s>{% endfor %}</div></div>{% endif %}
 {% if demo %}<div class="flash err"><b>DEMO TICKET.</b> No real payment was made. This is a test booking.</div>{% endif %}
 <div class="no-print tkt-actions">
