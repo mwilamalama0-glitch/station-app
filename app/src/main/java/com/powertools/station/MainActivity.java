@@ -100,7 +100,12 @@ public class MainActivity extends AppCompatActivity {
         s.setDomStorageEnabled(true);
         s.setGeolocationEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setLoadWithOverviewMode(true);
+        s.setUseWideViewPort(true);          // honour the page's width=device-width setting
+        s.setLoadWithOverviewMode(false);    // never shrink or enlarge the page to fit
+        s.setTextZoom(100);                  // ignore the phone's large-text setting so layouts fit
+        s.setSupportZoom(true);
+        s.setBuiltInZoomControls(true);
+        s.setDisplayZoomControls(false);
         s.setUserAgentString(s.getUserAgentString() + " StationApp/1.0");
 
         web.setWebViewClient(new WebViewClient() {

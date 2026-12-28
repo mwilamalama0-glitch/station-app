@@ -203,3 +203,6 @@ if(cd){var m=(cd.dataset.dep||"").match(/(\d+)-(\d+)-(\d+)[ T](\d+):(\d+)/);
    cd.innerHTML='<small>Your bus leaves in</small><b>'+(d?d+'d ':'')+hh+'h '+mm+'m</b>'}
   tick();setInterval(tick,30000)}}
 })();
+document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".of-cp");if(!b)return;var c=b.dataset.c;function ok(){b.textContent="Copied";setTimeout(function(){b.textContent="Copy"},1600)}
+ try{if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(c).then(ok,ok);return}}catch(x){}
+ var i=document.createElement("input");i.value=c;document.body.appendChild(i);i.select();try{document.execCommand("copy")}catch(x){}i.remove();ok()});
