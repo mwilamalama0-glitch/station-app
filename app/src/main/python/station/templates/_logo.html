@@ -1,9 +1,10 @@
 {% macro emblem(cls='') -%}
 <svg class="emb {{ cls }}" viewBox="0 0 120 120" role="img" aria-label="Logo" xmlns="http://www.w3.org/2000/svg">
-<rect x="3" y="3" width="114" height="114" rx="30" fill="#f5b800"/>
-<g fill="none" stroke="#0a0a0a" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round">
-<path d="M30 96 V46 C30 31 40 23 52 23 C68 23 76 31 76 42 C76 53 68 61 54 61 H26 C15 61 14 74 24 76"/>
-<path d="M64 25 H100 M82 25 V95"/>
+<defs><linearGradient id="gt" gradientUnits="userSpaceOnUse" x1="10" y1="10" x2="110" y2="110"><stop offset="0" stop-color="#ffd23d"/><stop offset="1" stop-color="#f0a800"/></linearGradient></defs>
+<rect x="3" y="3" width="114" height="114" rx="30" fill="url(#gt)"/>
+<g fill="none" stroke="#0a0a0a" stroke-width="9.5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M25 98 V46 C25 30 37 21 51 21 C70 21 80 31 80 44 C80 58 69 67 55 67 C43 67 36 58 37 50 C38 41 49 36 57 41 C64 46 62 55 55 56"/>
+<path d="M56 21 H101 M82 21 V82 C82 94 90 100 98 96 C105 92 102 83 95 84 C90 85 90 91 94 91"/>
 </g>
 </svg>
 {%- endmacro %}
