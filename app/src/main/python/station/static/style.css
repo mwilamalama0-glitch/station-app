@@ -1263,3 +1263,18 @@ body.lm .dchips button,body.lm .stp{background:#fff;border-color:#ddd}
 @media(max-width:700px){body.nt input:not([type=checkbox]):not([type=radio]),body.nt select{min-height:50px;font-size:16px}.btn.big{min-height:52px}body.nt .seat span{min-width:40px;min-height:40px}}
 
 .foot .stf{display:inline-flex;vertical-align:middle;margin-left:10px;width:22px;height:22px;opacity:.32;color:inherit}.foot .stf svg{width:100%;height:100%}.foot .stf:hover,.foot .stf:focus{opacity:.8}
+
+/* v2.01: booking one step at a time */
+.wiz .stp-c{display:none}.wiz .stp-c.on{display:block}
+.wz-bar{display:flex;list-style:none;margin:0 0 14px;padding:0;gap:6px;counter-reset:none}
+.wz-bar li{flex:1;text-align:center;font-size:12px;font-weight:700;color:#8a8aa0;position:relative}
+.wz-bar li b{display:inline-flex;width:30px;height:30px;border-radius:50%;align-items:center;justify-content:center;background:#e6e4f2;color:#6b6890;font-size:14px;margin-bottom:3px}
+.wz-bar li span{display:block}
+.wz-bar li.now b{background:#5b3df5;color:#fff;box-shadow:0 0 0 4px rgba(91,61,245,.18)}.wz-bar li.now{color:#2a2160}
+.wz-bar li.done b{background:#19a974;color:#fff}.wz-bar li.done{color:#19a974}
+.wz-bar li::after{content:"";position:absolute;top:15px;left:calc(50% + 20px);right:calc(-50% + 20px);height:2px;background:#e6e4f2}.wz-bar li:last-child::after{display:none}.wz-bar li.done::after{background:#19a974}
+.wz-nav{display:flex;justify-content:space-between;gap:10px;margin:4px 0 18px}.wz-nav .btn{min-width:46%;min-height:50px;font-size:17px}.wz-nav[hidden]{display:none}
+.wz-err{margin-bottom:12px}
+body.nt .wz-bar li b{background:#2c2c36;color:#b9b6d6}body.nt .wz-bar li.now b{background:#7a52ff;color:#fff}body.nt .wz-bar li.now{color:#fff}body.nt .wz-bar li.done b{background:#19a974}
+body.wz .steps,body.wz .pgb{display:none}
+body.wz .wz-keep{display:block}
