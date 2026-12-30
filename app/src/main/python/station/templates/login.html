@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% block content %}<div class="card" style="max-width:400px;margin:30px auto"><div class="card-h"><h2>Sign in</h2></div><div class="card-b"><form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+{% extends "base.html" %}{% block content %}<div class="card" style="max-width:400px;margin:30px auto"><div class="card-h"><h2>Staff sign in</h2></div><div class="card-b"><form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
 <p class="small muted" style="margin-top:0">One sign-in for everyone. Passengers use their phone number. Staff use their username. You are taken to the right place.</p>
-<div class="f"><label>Phone number or staff username</label><input name="u" autofocus required autocomplete="username" style="width:100%"></div><div class="f"><label>Password</label><input type="password" name="p" required autocomplete="current-password" style="width:100%"></div><button class="btn big" style="width:100%">Sign in</button></form>
-<p class="small" style="text-align:center;margin:16px 0 0">New passenger? <a href="{{ url_for('signup') }}"><b>Create a free account</b></a></p></div></div>{% endblock %}
+<div class="f"><label>Staff username</label><input name="u" autofocus required autocomplete="username" style="width:100%"></div><div class="f"><label>Password</label><input type="password" name="p" required autocomplete="current-password" style="width:100%"></div><button class="btn big" style="width:100%">Sign in</button></form>
+</div></div>{% endblock %}
