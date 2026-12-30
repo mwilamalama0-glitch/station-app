@@ -85,7 +85,7 @@ T = {
 "BUS TICKET": ("TIKITI YA BASI", "TIKITI YA BASI"),
 "Passenger": ("Umuyendi", "Wokwera"),
 "Date": ("Bushiku", "Tsiku"), "Departs": ("Alefuma", "Ananyamuka"),
-"Pick-up point": ("Apo bakutolela", "Malo onyamulira"),
+"Boarding station": ("Apo bakutolela", "Malo onyamulira"),
 "Get off at": ("Shika pa", "Tsikani pa"),
 "SEAT": ("ICIPUNA", "MPANDO"),
 "Save ticket (PDF)": ("Sunga tikiti (PDF)", "Sungani tikiti (PDF)"),

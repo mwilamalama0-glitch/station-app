@@ -242,7 +242,7 @@ def move_booking(bid, target, by="", kind="staff", fee=0.0, seats=None, note="",
         seats = [keep.get(k["id"]) or rest.pop(0) for k in tks]
     for k, s_ in zip(tks, seats): ex("UPDATE tickets SET trip_id=?, seat=? WHERE id=?", (nt["id"], s_, k["id"]))
     ex("UPDATE bookings SET trip_id=? WHERE id=?", (nt["id"], bid))
-    try:                                   # the pick-up time follows the new departure
+    try:                                   # the boarding station time follows the new departure
         chs = pickup_choices(nt["route_id"], nt["dep_at"]); m = next((c_ for c_ in chs if b["pickup_id"] and c_["id"] == b["pickup_id"]), None)
         if m: ex("UPDATE bookings SET pickup_time=? WHERE id=?", (m["time"], bid))
         elif b["pickup"] and b["pickup"] == (cfg("station") or "Bus station"): ex("UPDATE bookings SET pickup_time=? WHERE id=?", (nt["dep_at"][11:16], bid))
@@ -462,7 +462,7 @@ def send_ticket_sms(bid):
     if lk:
         t2 = trip_info(lk["trip_id"]); s2 = ",".join(seatname(r["seat"]) for r in q("SELECT seat FROM tickets WHERE booking_id=? AND status='valid'", (lk["id"],)))
         nxt = f" {'RETURN' if lk['link_kind'] == 'return' else 'THEN'} {t2['origin']}-{t2['dest']} {t2['dep_at']}, bus {t2['reg']}, seat {s2}."
-    sms(b["phone"], f"{cfg('company')} ticket {b['ref']}: {t['origin']}-{t['dest']} {t['dep_at']}, bus {t['reg']}, seat {seats}. Show this SMS at the gate.{nxt}{(' Pick-up: ' + b['pickup'] + (' ' + b['pickup_time'] if b['pickup_time'] else '') + '.') if b['pickup'] else ''}{(' Get off at ' + b['drop_name'] + '.') if b['drop_name'] else ''} Show: {cfg('public_url').rstrip('/')}/t/{b['ref']}")
+    sms(b["phone"], f"{cfg('company')} ticket {b['ref']}: {t['origin']}-{t['dest']} {t['dep_at']}, bus {t['reg']}, seat {seats}. Show this SMS at the gate.{nxt}{(' Boarding station: ' + b['pickup'] + (' ' + b['pickup_time'] if b['pickup_time'] else '') + '.') if b['pickup'] else ''}{(' Get off at ' + b['drop_name'] + '.') if b['drop_name'] else ''} Show: {cfg('public_url').rstrip('/')}/t/{b['ref']}")
 
 
 # ---------------- parcels (carried on the buses) and courier (door to door) ----------------

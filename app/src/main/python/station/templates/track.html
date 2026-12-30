@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% block content %}<h1>Where is my bus?</h1>
-<p class="muted">{{ d.route }} &middot; {{ d.reg }} &middot; leaves {{ d.dep }}{% if d.pickup %}<br>Your pick-up: <b>{{ d.pickup }}</b>{% endif %}</p>
+<p class="muted">{{ d.route }} &middot; {{ d.reg }} &middot; leaves {{ d.dep }}{% if d.pickup %}<br>Your boarding station: <b>{{ d.pickup }}</b>{% endif %}</p>
 <div class="tstat"><div><small>Status</small><b id="s-st">&ndash;</b></div><div><small>Speed</small><b id="s-sp">&ndash;</b></div><div><small>Distance</small><b id="s-di">&ndash;</b></div></div>
 <div class="card"><div class="card-b" id="box">
 <div id="msg" class="small"></div><div id="map" style="height:340px;border-radius:10px;margin:10px 0;background:#eee"></div>
@@ -17,7 +17,7 @@ function draw(){var m=document.getElementById("msg");
  document.getElementById("map").style.display="block";pos=[D.lat,D.lng];
  if(!map){map=L.map("map");L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"&copy; OpenStreetMap"}).addTo(map);map.setView(pos,11);
   mk=L.marker(pos,{icon:L.divIcon({className:"bm-wrap",html:"<span class=\\"bm\\"><i></i><b></b></span>",iconSize:[34,34],iconAnchor:[17,17]})}).addTo(map).bindTooltip("Bus "+D.reg,{permanent:true,direction:"top"});
-  if(D.pickup_pos){pin=L.marker([D.pickup_pos.lat,D.pickup_pos.lng]).addTo(map).bindTooltip("Your pick-up: "+D.pickup_pos.name)}}
+  if(D.pickup_pos){pin=L.marker([D.pickup_pos.lat,D.pickup_pos.lng]).addTo(map).bindTooltip("Your boarding station: "+D.pickup_pos.name)}}
  else{mk.setLatLng(pos);map.panTo(pos)}
  if(ln){map.removeLayer(ln)}if(D.trail&&D.trail.length>1){ln=L.polyline(D.trail,{color:"#ffc20e",weight:4}).addTo(map)}
  var g=document.getElementById("gm");g.href="https://www.google.com/maps?q="+D.lat+","+D.lng;g.style.display="inline-block";dist()}

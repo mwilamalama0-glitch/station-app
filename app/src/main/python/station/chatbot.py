@@ -1,7 +1,7 @@
 """Customer chat assistant for the public pages.
 
 Rule based: it reads the station's own database and settings, so every answer
-(trips, fares, seats, pick-up points, payment, refunds, ticket and parcel status)
+(trips, fares, seats, boarding stations, payment, refunds, ticket and parcel status)
 comes from live data. Nothing is sent to any outside service.
 Privacy: a booking is only shown when the customer gives BOTH the reference and the phone number on it.
 """
@@ -14,7 +14,7 @@ DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sun
 MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
 STOP = set("the a an to from for and in on at of is are do you i me my we what how when where which can will does bus buses ticket tickets seat seats trip trips go going travel book booking need want please there any much price fare cost".split())
 
-CHIPS = ["Buses to Kitwe tomorrow", "Fares", "How do I pay?", "Pick-up points", "Refund policy", "Find my ticket"]
+CHIPS = ["Buses to Kitwe tomorrow", "Fares", "How do I pay?", "Boarding stations", "Refund policy", "Find my ticket"]
 
 
 def _hello(state=None):
@@ -277,9 +277,9 @@ def _reply(text, state):
         return dict(text=f"{local}{_hello(state)}! Welcome to {cfg('company', 'Power Tools Logistics')}. Where would you like to travel?", chips=CHIPS), state
     if re.search(r"\b(hello|hi|hey|hallo|howdy|good (morning|afternoon|evening|day)|how are you|how r u|what'?s up|sup)\b", low) and len(low) < 40:
         how = "I'm well, thank you! " if re.search(r"how are you|how r u|what'?s up", low) else ""
-        return dict(text=f"{_hello(state)}! {how}I'm the {cfg('company', 'Power Tools Logistics')} assistant. I can find buses and fares, show pick-up points, explain payment and refunds, and check your ticket or parcel. Where are you travelling?", chips=CHIPS), state
+        return dict(text=f"{_hello(state)}! {how}I'm the {cfg('company', 'Power Tools Logistics')} assistant. I can find buses and fares, show boarding stations, explain payment and refunds, and check your ticket or parcel. Where are you travelling?", chips=CHIPS), state
     if re.fullmatch(r"\W*(help|menu|options|what can you do)\W*", low):
-        return dict(text="Try asking:\n- **Buses from Lusaka to Kitwe tomorrow**\n- **How much to Nakonde?**\n- **Pick-up points for Chipata**\n- **How do I pay?**\n- **Refund policy**\n- **ABC1234 0971234567** (check a ticket)\n- **Parcel code** starting with P", chips=CHIPS), state
+        return dict(text="Try asking:\n- **Buses from Lusaka to Kitwe tomorrow**\n- **How much to Nakonde?**\n- **Boarding stations for Chipata**\n- **How do I pay?**\n- **Refund policy**\n- **ABC1234 0971234567** (check a ticket)\n- **Parcel code** starting with P", chips=CHIPS), state
     if re.search(r"\b(thank|thanks|thx|ok(ay)?|great|cool)\b", low) and len(low) < 30:
         return dict(text="You're welcome! Safe travels. Ask me anything else about your trip.", chips=["Buses to Kitwe tomorrow", "Find my ticket"]), state
     if re.search(r"\b(bye|goodbye)\b", low):
@@ -287,7 +287,7 @@ def _reply(text, state):
 
     towns = _towns(); named = _find_towns(text, towns); day, dword = _parse_date(text)
 
-    # ---- pick-up points
+    # ---- boarding stations
     if re.search(r"\b(pick ?-?\s?up|stops?|stations?|board(ing)? point|get on)\b", low) and not re.search(r"\bbuses?\b.*\bfrom\b", low):
         t = named[-1] if named else state.get("dest")
         if t:
@@ -295,10 +295,10 @@ def _reply(text, state):
                         WHERE p.active=1 AND (r.dest=? OR r.origin=?) ORDER BY (p.offset_min IS NULL), p.offset_min""", (t, t))
             names = [x["name"] for x in rows if x["name"].strip().lower() != t.strip().lower()]
             if names:
-                return dict(text=f"Pick-up points on the **{t}** road: " + ", ".join(names) + ". You choose yours when you book, and you can pick the one closest to you.",
+                return dict(text=f"Boarding stations on the **{t}** road: " + ", ".join(names) + ". You choose yours when you book, and you can pick the one closest to you.",
                             links=[_link("Search buses", _search_url("", t, ""))]), state
-        return dict(text="Pick-up points are every station along the route, and you choose yours when you book. Which route are you travelling? e.g. **pick-up points for Kitwe**.",
-                    chips=[f"Pick-up points for {n}" for n in list(dict.fromkeys(x['dest'] for x in q("SELECT dest FROM routes WHERE active=1 LIMIT 4")))][:4]), state
+        return dict(text="Boarding stations are every station along the route, and you choose yours when you book. Which route are you travelling? e.g. **boarding stations for Kitwe**.",
+                    chips=[f"Boarding stations for {n}" for n in list(dict.fromkeys(x['dest'] for x in q("SELECT dest FROM routes WHERE active=1 LIMIT 4")))][:4]), state
 
     # ---- fares / routes
     fare_q = re.search(r"\b(fare|fares|price|prices|cost|how much|charge)\b", low)
@@ -347,5 +347,5 @@ def _reply(text, state):
         say = (f"Good news, I found {len(rows)} bus{'es' if len(rows) != 1 else ''} {label}{when}. " if len(rows) else "") + ("It leaves " if len(rows) == 1 else "They leave ") + ("; ".join(spoken)) + ". Tap Book to choose your seat."
         return dict(text=f"Open buses {label}{when}:\n" + "\n".join(lines), say=say, links=links + [_link("See all", _search_url(o, d, ds))]), state
 
-    return dict(text="I'm not sure about that one. I can help with buses, fares, pick-up points, payment, refunds, and checking a ticket or parcel. For anything else, please ask at the station counter.",
+    return dict(text="I'm not sure about that one. I can help with buses, fares, boarding stations, payment, refunds, and checking a ticket or parcel. For anything else, please ask at the station counter.",
                 chips=CHIPS), state

@@ -222,17 +222,30 @@ public class MainActivity extends AppCompatActivity {
         bar.setVisibility(View.VISIBLE);
         new Thread(() -> {
             boolean ok = false;
+            String why = "";
             try {
                 if (!Python.isStarted()) Python.start(new AndroidPlatform(this));
                 Python.getInstance().getModule("launcher").callAttr("start", getFilesDir().getAbsolutePath(), 5199);
                 ok = true;
             } catch (Throwable t) {
                 ok = false;
+                why = String.valueOf(t.getMessage() == null ? t.toString() : t.getMessage());
+                if (why.length() > 600) why = why.substring(0, 600);
             }
-            final boolean up = ok;
+            final boolean up = ok; final String reason = why;
             runOnUiThread(() -> {
                 bar.setVisibility(View.GONE);
                 web.loadUrl(up ? LOCAL : DEMO);
+                if (!up) {
+                    new AlertDialog.Builder(MainActivity.this)
+                            .setTitle("The station could not start")
+                            .setMessage("Please close the app completely and open it again. If this keeps happening, send this text to support:\n\n"
+                                    + "Phone: " + android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL + ", Android " + android.os.Build.VERSION.RELEASE
+                                    + ", " + android.os.Build.SUPPORTED_ABIS[0] + "\n" + reason)
+                            .setPositiveButton("Try again", (d, w) -> startLocal())
+                            .setNegativeButton("Close", null)
+                            .show();
+                }
             });
         }).start();
     }
@@ -358,7 +371,32 @@ public class MainActivity extends AppCompatActivity {
                     } catch (Throwable ignored) { }
                 });
             } catch (Throwable t) {
-                runOnUiThread(() -> android.widget.Toast.makeText(this, "Could not save the ticket. Check your connection and try again.", android.widget.Toast.LENGTH_LONG).show());
+                try {      // could not write to Downloads: keep a copy inside the app and offer to share it (WhatsApp, Drive, Files...)
+                    java.net.HttpURLConnection c2 = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                    String ck2 = android.webkit.CookieManager.getInstance().getCookie(url);
+                    if (ck2 != null) c2.setRequestProperty("Cookie", ck2);
+                    c2.setConnectTimeout(15000); c2.setReadTimeout(30000);
+                    java.io.InputStream in2 = c2.getInputStream();
+                    java.io.File dir2 = new java.io.File(getCacheDir(), "tickets"); dir2.mkdirs();
+                    final java.io.File f2 = new java.io.File(dir2, name);
+                    java.io.FileOutputStream fo2 = new java.io.FileOutputStream(f2);
+                    byte[] b2 = new byte[8192]; int n2;
+                    while ((n2 = in2.read(b2)) > 0) fo2.write(b2, 0, n2);
+                    fo2.close(); in2.close();
+                    final Uri u2 = androidx.core.content.FileProvider.getUriForFile(this, getPackageName() + ".files", f2);
+                    runOnUiThread(() -> {
+                        try {
+                            Intent s = new Intent(Intent.ACTION_SEND);
+                            s.setType(mime); s.putExtra(Intent.EXTRA_STREAM, u2);
+                            s.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(Intent.createChooser(s, "Save or share your ticket"));
+                        } catch (Throwable x) {
+                            android.widget.Toast.makeText(this, "Could not save the ticket. Please take a screenshot of it.", android.widget.Toast.LENGTH_LONG).show();
+                        }
+                    });
+                } catch (Throwable t2) {
+                    runOnUiThread(() -> android.widget.Toast.makeText(this, "Could not save the ticket. Please take a screenshot of it.", android.widget.Toast.LENGTH_LONG).show());
+                }
             }
         }).start();
     }

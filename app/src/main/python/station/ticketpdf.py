@@ -40,7 +40,7 @@ def make_ticket_pdf(company, station, b, t, tickets, dep_date, dep_time, money, 
         _label(c, x1, y - 52, "Date", dep_date, 15, 150); _label(c, x2, y - 52, "Departs", dep_time, 15, 100)
         _label(c, x1, y - 104, "Bus", t["reg"], 15, 150); _label(c, x2, y - 104, "Fare paid", money(k["fare"]), 15, 120)
         if b["pickup"]:
-            _label(c, x1, y - 156, "Pick-up", (f"{b['pickup']}  at  {b['pickup_time']}" if b["pickup_time"] else b["pickup"]), 14, 330)
+            _label(c, x1, y - 156, "Boarding station", (f"{b['pickup']}  at  {b['pickup_time']}" if b["pickup_time"] else b["pickup"]), 14, 330)
         # seat block
         c.setFillColor(BLK); c.roundRect(305, y - 100, 92, 112, 8, stroke=0, fill=1)
         c.setFillColor(YEL); c.setFont(SANS_B, 8); c.drawCentredString(351, y - 3, "SEAT")

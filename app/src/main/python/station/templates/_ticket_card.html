@@ -11,7 +11,7 @@
       <div><label>Seat</label><b class="cmp-seat">{{ k.seat|seatname }}</b></div>
       <div><label>Bus</label><b>{{ t.reg }}</b></div>
       <div><label>Fare</label><b>{{ money(k.fare) }}</b></div>
-      {% if b.pickup %}<div class="w2"><label>Pick-up point</label><b>{{ b.pickup }}{% if b.pickup_time %} &middot; {{ b.pickup_time }}{% endif %}</b></div>{% endif %}
+      {% if b.pickup %}<div class="w2"><label>Boarding station</label><b>{{ b.pickup }}{% if b.pickup_time %} &middot; {{ b.pickup_time }}{% endif %}</b></div>{% endif %}
       {% if b.drop_name %}<div class="w2"><label>Get off at</label><b>{{ b.drop_name }}</b></div>{% endif %}
     </div>
     <div class="cmp-foot"><span>{{ b.ref }} &middot; <span class="tag {{ 'ok' if k.status in ('valid','boarded') else 'bad' }}">{{ status_txt }}</span></span><span>Arrive 30 min early</span></div>
@@ -37,7 +37,7 @@
         </div>
       </div>
     </div>
-    {% if b.pickup %}<div class="vin-pick"><label>Pick-up</label> {{ b.pickup }}{% if b.pickup_time %} &middot; {{ b.pickup_time }}{% endif %}{% if b.drop_name %} &nbsp;<label>Get off</label> {{ b.drop_name }}{% endif %}</div>{% endif %}
+    {% if b.pickup %}<div class="vin-pick"><label>Boarding station</label> {{ b.pickup }}{% if b.pickup_time %} &middot; {{ b.pickup_time }}{% endif %}{% if b.drop_name %} &nbsp;<label>Get off</label> {{ b.drop_name }}{% endif %}</div>{% endif %}
     <div class="vin-row">
       <div><label>Date</label><b>{{ dep_date(t.dep_at) }}</b></div>
       <div><label>Departure</label><b>{{ t.dep_at[11:16] }}</b></div>
@@ -70,7 +70,7 @@
         <div><label>Departs</label><b>{{ t.dep_at[11:16] }}</b></div>
         <div><label>Bus</label><b>{{ t.reg }}</b></div>
         <div><label>Fare</label><b>{{ money(k.fare) }}</b></div>
-        {% if b.pickup %}<div class="wide"><label>Pick-up point</label><b>{{ b.pickup }}{% if b.pickup_time %} &middot; {{ b.pickup_time }}{% endif %}</b>{% if b.pickup.startswith("Along the road") %}<div class="small muted">Be ready 15 minutes early and keep your phone on. The driver may call you.</div>{% endif %}</div>{% endif %}
+        {% if b.pickup %}<div class="wide"><label>Boarding station</label><b>{{ b.pickup }}{% if b.pickup_time %} &middot; {{ b.pickup_time }}{% endif %}</b>{% if b.pickup.startswith("Along the road") %}<div class="small muted">Be ready 15 minutes early and keep your phone on. The driver may call you.</div>{% endif %}</div>{% endif %}
         {% if b.drop_name %}<div class="wide"><label>Get off at</label><b>{{ b.drop_name }}</b></div>{% endif %}
         {% if t.amenities %}<div class="wide"><label>On board</label><b class="amen-l">{% for a in t.amenities.split(',') if a in AMEN %}{{ AMEN[a] }}{{ ' &middot; '|safe if not loop.last }}{% endfor %}</b></div>{% endif %}
       </div>

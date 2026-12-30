@@ -29,7 +29,7 @@ SLIDES = {"home": ["family"],
           "login": ["t_login", "bus_night", "station"],
           "promos": ["promo", "city", "ticket", "bus_green"]}
 AMEN = {'wifi': 'Wi-Fi', 'charge': 'Phone charging', 'ac': 'Air conditioning', 'toilet': 'Toilet', 'recline': 'Reclining seats', 'tv': 'TV and music'}
-VERSION = "1.98"
+VERSION = "1.99"
 PRODUCTION = os.environ.get("STATION_ENV", "").lower() == "production"
 _hits = {}; _hl = threading.Lock()
 def _limited(key, n, secs):
@@ -59,6 +59,8 @@ def create_app(path=None):
         from . import seed_routes
         seed_routes.run(app.config["DB_PATH"])
         seed_routes.run_returns(app.config["DB_PATH"])
+        from . import timetable
+        timetable.ensure(app.config["DB_PATH"], force=True)
     except Exception:
         pass
     with app.app_context():
@@ -167,6 +169,11 @@ def create_app(path=None):
     @app.route("/")
     def home():
         C.expire_holds()
+        try:
+            from . import timetable
+            timetable.ensure(app.config["DB_PATH"])
+        except Exception:
+            pass
         places = {}
         for r in q("SELECT origin, dest FROM routes WHERE active=1"):
             for n in (r["origin"], r["dest"]): places.setdefault(n.strip().lower(), n.strip())
@@ -211,13 +218,14 @@ def create_app(path=None):
                     if len(seen_) >= 5: break
                 alt_ = [(s_, datetime.strptime(s_, "%Y-%m-%d").strftime("%a %d %b")) for s_ in seen_]
             except Exception: alt_ = []
+        slots_ = sorted({x["dep_at"][11:16] for x in trips})
         conns = C.find_connections(o, d, day) if (o and d and via not in ("direct", "return") and (via == "connect" or not trips)) else []
         now_ = datetime.now().strftime("%Y-%m-%d %H:%M")
         st_ = q1("""SELECT COUNT(*) n, COALESCE(SUM(COALESCE(b.capacity,b.rows*b.cols)-(SELECT COUNT(*) FROM tickets k WHERE k.trip_id=t.id AND k.status IN ('held','valid','boarded'))),0) seats
                     FROM trips t JOIN buses b ON b.id=t.bus_id WHERE t.status='open' AND t.online=1 AND t.dep_at>=? AND substr(t.dep_at,1,10)=?""", (now_, date.today().isoformat()))
         nxt_ = q1("""SELECT t.dep_at, r.origin, r.dest FROM trips t JOIN routes r ON r.id=t.route_id WHERE t.status='open' AND t.online=1 AND t.dep_at>=? ORDER BY t.dep_at LIMIT 1""", (now_,))
         hr_ = datetime.now().hour; greet_ = "Good morning" if hr_ < 12 else ("Good afternoon" if hr_ < 17 else "Good evening")
-        return render_template("home.html", stat=st_, nxt=nxt_, greet=greet_, via=via, rdate=rdate, conns=conns, origins=origins, dests=dests, trips=trips, o=o, d=d, day=day, today=date.today().isoformat(), alt_days=alt_, searched=bool(request.args))
+        return render_template("home.html", slots=slots_, stat=st_, nxt=nxt_, greet=greet_, via=via, rdate=rdate, conns=conns, origins=origins, dests=dests, trips=trips, o=o, d=d, day=day, today=date.today().isoformat(), alt_days=alt_, searched=bool(request.args))
 
     @app.route("/trip/<int:tid>")
     def trip(tid):
@@ -1069,10 +1077,10 @@ def create_app(path=None):
             try:
                 if a == "add":
                     nm = f.get("name", "").strip()[:80]
-                    if not nm or not q1("SELECT 1 FROM routes WHERE id=?", (f.get("route_id"),)): raise ValueError("Choose the route and type the pick-up point name.")
+                    if not nm or not q1("SELECT 1 FROM routes WHERE id=?", (f.get("route_id"),)): raise ValueError("Choose the route and type the boarding station name.")
                     off = int(f["offset_min"]) if f.get("offset_min", "").strip() else None
                     if off is not None and not -600 <= off <= 1440: raise ValueError("Minutes must be between -600 and 1440.")
-                    ex("INSERT INTO pickups(route_id,name,offset_min,note,lat,lng,fare) VALUES (?,?,?,?,?,?,?)", (f["route_id"], nm, off, f.get("note", "").strip()[:120], _num(f.get("lat"), -90, 90), _num(f.get("lng"), -180, 180), _num(f.get("fare"), 0, 100000))); commit(); flash("Pick-up point added.", "ok")
+                    ex("INSERT INTO pickups(route_id,name,offset_min,note,lat,lng,fare) VALUES (?,?,?,?,?,?,?)", (f["route_id"], nm, off, f.get("note", "").strip()[:120], _num(f.get("lat"), -90, 90), _num(f.get("lng"), -180, 180), _num(f.get("fare"), 0, 100000))); commit(); flash("Boarding station added.", "ok")
                 elif a == "save":
                     ex("UPDATE pickups SET name=?, offset_min=?, note=?, lat=?, lng=?, fare=? WHERE id=?", (f["name"].strip()[:80], int(f["offset_min"]) if f.get("offset_min", "").strip() else None, f.get("note", "").strip()[:120], _num(f.get("lat"), -90, 90), _num(f.get("lng"), -180, 180), _num(f.get("fare"), 0, 100000), f["id"])); commit(); flash("Saved.", "ok")
                 elif a == "seed":
@@ -1094,7 +1102,7 @@ def create_app(path=None):
                         ex("INSERT INTO pickups(route_id,name,offset_min,note) VALUES (?,?,NULL,?)", (f["route_id"], nm, "")); commit()
                     flash(f"{nm} is now a station. Passengers can choose it.", "ok")
                 elif a == "toggle": ex("UPDATE pickups SET active=1-active WHERE id=?", (f["id"],)); commit()
-                elif a == "del": ex("DELETE FROM pickups WHERE id=?", (f["id"],)); commit(); flash("Removed. Old tickets keep their pick-up point.", "ok")
+                elif a == "del": ex("DELETE FROM pickups WHERE id=?", (f["id"],)); commit(); flash("Removed. Old tickets keep their boarding station.", "ok")
             except Exception as e:
                 get_dbrollback(); flash("Could not save: " + str(e)[:120], "err")
             return redirect(url_for("pickups"))
@@ -1222,7 +1230,7 @@ def create_app(path=None):
         order = {r["id"]: i for i, r in enumerate(C.pickup_choices(t["route_id"], t["dep_at"]))}
         groups = {}
         for r in rows:
-            key = r["pickup"] or "No pick-up chosen"
+            key = r["pickup"] or "No boarding station chosen"
             g_ = groups.setdefault(key, dict(name=key, typed=key.startswith("Along the road:"), rank=(order.get(r["pickup_id"], 500) if r["pickup_id"] else (-1 if "station" in key.lower() or not r["pickup"] else 900)), time=r["pickup_time"] or "", rows=[]))
             g_["rows"].append(r)
         return render_template("pickup_list.html", t=t, groups=sorted(groups.values(), key=lambda x: (x["rank"], x["name"])), total=len(rows))

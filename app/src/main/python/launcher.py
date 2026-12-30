@@ -8,7 +8,11 @@ _server = None
 def _seed_demo(db_path):
     con = sqlite3.connect(db_path)
     try:
-        if con.execute("SELECT 1 FROM trips LIMIT 1").fetchone():
+        now = datetime.now().strftime("%Y-%m-%d %H:%M")
+        con.execute("""DELETE FROM trips WHERE dep_at>=? AND substr(dep_at,12,5) IN ('06:00','14:00')
+                       AND id NOT IN (SELECT trip_id FROM tickets)""", (now,))      # the old demo times
+        con.commit()
+        if con.execute("SELECT 1 FROM users WHERE username='cashier'").fetchone():
             return
         from werkzeug.security import generate_password_hash
         for u, p, role, name in (("cashier", "Cashier@123", "cashier", "Demo Cashier"),
@@ -18,17 +22,6 @@ def _seed_demo(db_path):
                 con.execute("INSERT INTO users(username,pw,role,name) VALUES (?,?,?,?)", (u, generate_password_hash(p), role, name))
             except Exception:
                 pass
-        routes = con.execute("SELECT id,fare FROM routes WHERE active=1 ORDER BY id").fetchall()
-        buses = [r[0] for r in con.execute("SELECT id FROM buses WHERE active=1 ORDER BY id LIMIT 12").fetchall()]
-        if routes and buses:
-            today = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-            k = 0
-            for d in range(0, 7):
-                day = (today + timedelta(days=d)).strftime("%Y-%m-%d")
-                for ri, (rid, fare) in enumerate(routes):
-                    for t in ("06:00", "14:00"):
-                        bus = buses[k % len(buses)]; k += 1
-                        con.execute("INSERT INTO trips(route_id,bus_id,dep_at,fare,online) VALUES (?,?,?,?,1)", (rid, bus, day + " " + t, fare))
         con.commit()
     finally:
         con.close()
