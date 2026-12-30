@@ -14,7 +14,7 @@ PICNAME = {"home": "Home page", "results": "Search results", "seats": "Choosing 
 PAGEPIC = {"trip": ("seats", "Choose your seat", "Tap a seat on the bus map."), "connect": ("seats", "Choose your seats", "Two buses, one booking."), "return_pick": ("seats", "Choose your return bus", "Going and coming back."), "return_book": ("seats", "Choose your seats", "Going and coming back."),
            "pay": ("pay", "Pay for your trip", "Approve the payment on your phone."), "ticket": ("ticket", "Ticket details", "Show the QR code at the bus door."), "find": ("find", "Find my ticket", "Use your booking number and phone."),
            "ticket_change": ("find", "Change your travel date", "Pick another bus on the same route."), "parcel_track": ("parcel", "Track a parcel", "Type your tracking number."), "lineup_board": ("lineup", "Buses loading now", "Updated every 30 seconds."),
-           "track": ("track", "Where is my bus?", "See your bus on the map."), "login": ("login", "Staff sign in", "For authorised staff only."), "promos_page": ("promos", "Special offers", "Save on your next trip.")}
+           "track": ("track", "Where is my bus?", "See your bus on the map."), "login": ("login", "Sign in", "Passengers and staff, one door."), "promos_page": ("promos", "Special offers", "Save on your next trip.")}
 PHOTO_SLIDES = {"family"}
 # every page starts on its own picture, then fades through a different set
 SLIDES = {"home": ["family"],
@@ -29,7 +29,7 @@ SLIDES = {"home": ["family"],
           "login": ["t_login", "bus_night", "station"],
           "promos": ["promo", "city", "ticket", "bus_green"]}
 AMEN = {'wifi': 'Wi-Fi', 'charge': 'Phone charging', 'ac': 'Air conditioning', 'toilet': 'Toilet', 'recline': 'Reclining seats', 'tv': 'TV and music'}
-VERSION = "1.93"
+VERSION = "1.94"
 PRODUCTION = os.environ.get("STATION_ENV", "").lower() == "production"
 _hits = {}; _hl = threading.Lock()
 def _limited(key, n, secs):
@@ -128,7 +128,7 @@ def create_app(path=None):
 
     @app.context_processor
     def _ctx():
-        return dict(PICNAME=PICNAME, PAGEPIC=PAGEPIC, AMEN=AMEN, LANGS=I18N.LANGS, lang=request.cookies.get('lang','en'), tts_on=TTS.enabled, voice_towns=voice_towns, story_towns=story_towns, csrf_token=csrf, cfg=cfg, me=session.get("u"), role=session.get("role"), VERSION=VERSION, money=lambda x: f"{cfg('currency','K')}{(x or 0):,.2f}",
+        return dict(PICNAME=PICNAME, PAGEPIC=PAGEPIC, AMEN=AMEN, LANGS=I18N.LANGS, lang=request.cookies.get('lang','en'), tts_on=TTS.enabled, voice_towns=voice_towns, story_towns=story_towns, csrf_token=csrf, cfg=cfg, me=session.get("u"), role=session.get("role"), pax=({"name": session.get("pn"), "phone": session.get("pl")} if session.get("pp") else None), VERSION=VERSION, money=lambda x: f"{cfg('currency','K')}{(x or 0):,.2f}",
                     tingg_on=lambda: True, tingg_logo=os.path.exists(os.path.join(app.static_folder, "tingg-logo.png")),
                     dep_date=lambda s: datetime.strptime(s[:10], "%Y-%m-%d").strftime("%a %d %b %Y"),
                     dmy=lambda s: (datetime.strptime(s[:10], "%Y-%m-%d").strftime("%d/%m/%Y") + (" " + s[11:16] if len(s) > 10 else "")) if s else "")
@@ -590,11 +590,58 @@ def create_app(path=None):
                 session.clear(); session.permanent = True; session.update(u=u["username"], role=u["role"], name=u["name"] or u["username"], csrf=secrets.token_hex(16))
                 nxt = request.args.get("next", "")
                 return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") else (url_for("sell") if u["role"] == "seller" else url_for("dash")))
+            ph = C.norm_phone(name) if not u else ""
+            pu = q1("SELECT * FROM passengers WHERE phone=?", (ph,)) if ph else None
+            if pu and check_password_hash(pu["pw"], request.form.get("p", "")):      # a passenger: goes to their own page
+                ex("DELETE FROM login_fails WHERE who=?", (name,)); commit()
+                session.clear(); session.permanent = True; session.update(pp=pu["phone"], pn=pu["name"] or "", pl="0" + pu["phone"][3:], csrf=secrets.token_hex(16))
+                nxt = request.args.get("next", "")
+                return redirect(nxt if nxt.startswith("/") and not nxt.startswith("//") and not nxt.startswith("/staff") else url_for("my_trips"))
             ex("INSERT INTO login_fails(who,ip,at) VALUES (?,?,?)", (name, ip, datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
             try: ex("INSERT INTO audit(at,who,what) VALUES (?,?,?)", (C.NOW(), name, f"Failed sign-in from {ip}"))
             except Exception: pass
-            commit(); flash("Wrong username or password.", "err")
+            commit(); flash("Wrong username, phone number or password.", "err")
         return render_template("login.html")
+
+    # ====================================================== PASSENGER ACCOUNTS
+    @app.route("/signup", methods=["GET", "POST"])
+    def signup():
+        if request.method == "POST":
+            f = request.form
+            if _limited("signup" + (request.remote_addr or "?"), 10, 3600):
+                flash("Too many attempts. Try again later.", "err"); return render_template("signup.html"), 429
+            nm, ph, pw = f.get("name", "").strip()[:60], C.norm_phone(f.get("phone", "")), f.get("p", "")
+            if len(nm) < 2: flash("Please type your name.", "err")
+            elif not ph: flash("Please type a valid phone number, for example 0971234567.", "err")
+            elif len(pw) < 6: flash("Choose a password with at least 6 characters.", "err")
+            elif pw != f.get("p2", ""): flash("The two passwords are not the same.", "err")
+            elif q1("SELECT id FROM passengers WHERE phone=?", (ph,)): flash("This phone number already has an account. Please sign in.", "err"); return redirect(url_for("login"))
+            else:
+                ex("INSERT INTO passengers(phone,name,pw,created_at) VALUES (?,?,?,?)", (ph, nm, generate_password_hash(pw), C.NOW())); commit()
+                session.clear(); session.permanent = True; session.update(pp=ph, pn=nm, pl="0" + ph[3:], csrf=secrets.token_hex(16))
+                flash("Your account is ready.", "ok"); return redirect(url_for("my_trips"))
+        return render_template("signup.html")
+
+    @app.route("/me")
+    def my_trips():
+        if session.get("u"): return redirect(url_for("dash") if session.get("role") != "seller" else url_for("sell"))
+        if not session.get("pp"): return redirect(url_for("login", next="/me"))
+        C.expire_holds()
+        rows = q("""SELECT b.ref, b.status, b.total, b.created_at, t.dep_at, r.origin, r.dest,
+                    (SELECT COUNT(*) FROM tickets k WHERE k.booking_id=b.id AND k.status IN ('valid','boarded')) seats
+                    FROM bookings b JOIN trips t ON t.id=b.trip_id JOIN routes r ON r.id=t.route_id
+                    WHERE b.phone=? ORDER BY t.dep_at DESC LIMIT 40""", (session["pp"],))
+        now = datetime.now().strftime("%Y-%m-%d %H:%M")
+        return render_template("me.html", up=[x for x in rows if x["dep_at"] >= now], past=[x for x in rows if x["dep_at"] < now])
+
+    @app.route("/me/password", methods=["POST"])
+    def my_password():
+        if not session.get("pp"): return redirect(url_for("login"))
+        u = q1("SELECT * FROM passengers WHERE phone=?", (session["pp"],))
+        if not u or not check_password_hash(u["pw"], request.form.get("old", "")): flash("Your old password is not right.", "err")
+        elif len(request.form.get("new", "")) < 6: flash("The new password needs at least 6 characters.", "err")
+        else: ex("UPDATE passengers SET pw=? WHERE id=?", (generate_password_hash(request.form["new"]), u["id"])); commit(); flash("Password changed.", "ok")
+        return redirect(url_for("my_trips"))
 
     @app.route("/logout")
     def logout(): session.clear(); return redirect(url_for("home"))

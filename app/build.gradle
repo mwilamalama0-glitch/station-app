@@ -11,8 +11,8 @@ android {
         applicationId "com.powertools.station"
         minSdk 24
         targetSdk 34
-        versionCode 35
-        versionName "1.34-trial"
+        versionCode 36
+        versionName "1.35-trial"
         ndk { abiFilters "arm64-v8a", "x86_64" }
     }
 

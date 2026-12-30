@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block content %}<div class="card" style="max-width:400px;margin:30px auto"><div class="card-h"><h2>Create a passenger account</h2></div><div class="card-b"><form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token() }}">
+<p class="small muted" style="margin-top:0">Your tickets, your details filled in for you, and all your trips in one place.</p>
+<div class="f"><label>Your name</label><input name="name" required autofocus style="width:100%"></div>
+<div class="f"><label>Phone number</label><input name="phone" required inputmode="tel" placeholder="0971234567" style="width:100%"></div>
+<div class="f"><label>Password (6 or more characters)</label><input type="password" name="p" required minlength="6" autocomplete="new-password" style="width:100%"></div>
+<div class="f"><label>Type the password again</label><input type="password" name="p2" required minlength="6" autocomplete="new-password" style="width:100%"></div>
+<button class="btn big" style="width:100%">Create account</button></form>
+<p class="small" style="text-align:center;margin:16px 0 0">Already have an account? <a href="{{ url_for('login') }}"><b>Sign in</b></a></p></div></div>{% endblock %}
