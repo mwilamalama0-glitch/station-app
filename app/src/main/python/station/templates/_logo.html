@@ -1,14 +1,9 @@
 {% macro emblem(cls='') -%}
 <svg class="emb {{ cls }}" viewBox="0 0 120 120" role="img" aria-label="Logo" xmlns="http://www.w3.org/2000/svg">
-<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="20" y1="20" x2="100" y2="100"><stop offset="0" stop-color="#ffe680"/><stop offset=".5" stop-color="#f7b900"/><stop offset="1" stop-color="#d48a00"/></linearGradient>
-<radialGradient id="b" cx=".85" cy=".05" r="1.1"><stop offset="0" stop-color="#40309e"/><stop offset=".55" stop-color="#14102e"/><stop offset="1" stop-color="#07060d"/></radialGradient></defs>
-<rect x="3" y="3" width="114" height="114" rx="28" fill="url(#b)"/>
-<rect x="3.8" y="3.8" width="112.4" height="112.4" rx="27.4" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="1.6"/>
-<g fill="none" stroke-linecap="round" stroke-linejoin="round">
-<path d="M80 28 V96" stroke="url(#g)" stroke-width="10"/>
-<path d="M34 96 V42 C34 33 40 28 49 28 H98" stroke="url(#g)" stroke-width="10"/>
-<path d="M54 28 C86 28 100 38 100 49 C100 61 90 68 76 68 H34" stroke="#0c0922" stroke-width="18"/>
-<path d="M54 28 C86 28 100 38 100 49 C100 61 90 68 76 68 H34" stroke="url(#g)" stroke-width="10"/>
+<rect x="3" y="3" width="114" height="114" rx="30" fill="#f5b800"/>
+<g fill="none" stroke="#0a0a0a" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M30 96 V46 C30 31 40 23 52 23 C68 23 76 31 76 42 C76 53 68 61 54 61 H26 C15 61 14 74 24 76"/>
+<path d="M64 25 H100 M82 25 V95"/>
 </g>
 </svg>
 {%- endmacro %}
