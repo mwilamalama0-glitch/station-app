@@ -5,7 +5,7 @@
 {% if demo %}<div class="flash err"><b>DEMO TICKET.</b> No real payment was made. This is a test booking.</div>{% endif %}
 <div class="no-print tkt-actions">
   <a class="btn gold" href="{{ url_for('ticket_pdf', ref=b.ref) }}">&#11015; Save ticket (PDF)</a>
-  <button class="btn dark" onclick="print()">&#128424; Print</button>
+  <button class="btn dark" onclick="return PTprint()">&#128424; Print</button>
   <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text={{ ('Bus ticket ' ~ t.origin ~ ' to ' ~ t.dest ~ ', ' ~ dep_date(t.dep_at) ~ ' ' ~ t.dep_at[11:16] ~ ': ' ~ cfg('public_url').rstrip('/') ~ '/t/' ~ b.ref)|urlencode }}">Share on WhatsApp</a>
   <a class="btn ghost" href="{{ url_for('ticket_ics', ref=b.ref) }}">Add to calendar</a>
   <a class="btn gold" href="{{ url_for('track', ref=b.ref) }}">&#128205; Track my bus</a>

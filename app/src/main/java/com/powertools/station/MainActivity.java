@@ -57,6 +57,8 @@ public class MainActivity extends AppCompatActivity {
     private static final String KEY_SERVER = "server";
     private static final int REQ_PERMS = 41;
     private static final int REQ_MIC = 42;
+    private static final int REQ_STORAGE = 43;
+    private String pendingDlUrl, pendingDlName;
     private static final String LOCAL = "http://127.0.0.1:5199";
     private static final String DEMO = "file:///android_asset/demo.html";
 
@@ -194,8 +196,17 @@ public class MainActivity extends AppCompatActivity {
             public void connect() {
                 runOnUiThread(() -> askServer(false));
             }
+            @android.webkit.JavascriptInterface
+            public void print() {
+                runOnUiThread(() -> printPage());
+            }
         }, "PT");
         web.addJavascriptInterface(new VoiceBridge(), "PTVoice");
+        web.setDownloadListener((url, ua, disp, mime, len) -> {
+            String name = android.webkit.URLUtil.guessFileName(url, disp, mime);
+            if (mime != null && mime.contains("pdf") && !name.toLowerCase().endsWith(".pdf")) name += ".pdf";
+            saveDownload(url, name, mime == null || mime.isEmpty() ? "application/pdf" : mime);
+        });
 
         if (server().isEmpty()) {
             if (savedInstanceState == null) startLocal(); else web.restoreState(savedInstanceState);
@@ -287,6 +298,71 @@ public class MainActivity extends AppCompatActivity {
         s.animate().alpha(0f).setDuration(350).withEndAction(() -> s.setVisibility(View.GONE)).start();
     }
 
+    /** Prints the page on screen, or saves it as a PDF (the phone's print screen offers both). */
+    private void printPage() {
+        try {
+            android.print.PrintManager pm = (android.print.PrintManager) getSystemService(PRINT_SERVICE);
+            pm.print("Ticket", web.createPrintDocumentAdapter("Ticket"), new android.print.PrintAttributes.Builder().build());
+        } catch (Throwable t) {
+            android.widget.Toast.makeText(this, "Could not open the print screen.", android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Saves a download (the PDF ticket) into the phone's Downloads folder and opens it. */
+    private void saveDownload(final String url, final String name, final String mime) {
+        if (android.os.Build.VERSION.SDK_INT < 29
+                && ActivityCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            pendingDlUrl = url; pendingDlName = name;
+            ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_STORAGE);
+            return;
+        }
+        android.widget.Toast.makeText(this, "Saving your ticket...", android.widget.Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+                String ck = android.webkit.CookieManager.getInstance().getCookie(url);
+                if (ck != null) c.setRequestProperty("Cookie", ck);
+                c.setConnectTimeout(15000); c.setReadTimeout(30000);
+                java.io.InputStream in = c.getInputStream();
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192]; int n;
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                in.close();
+                byte[] data = bo.toByteArray();
+                final Uri uri; final String where;
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    android.content.ContentValues cv = new android.content.ContentValues();
+                    cv.put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name);
+                    cv.put(android.provider.MediaStore.Downloads.MIME_TYPE, mime);
+                    cv.put(android.provider.MediaStore.Downloads.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS);
+                    Uri u = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                    java.io.OutputStream os = getContentResolver().openOutputStream(u);
+                    os.write(data); os.close();
+                    uri = u; where = "Downloads";
+                } else {
+                    java.io.File dir = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
+                    dir.mkdirs();
+                    java.io.File f = new java.io.File(dir, name);
+                    java.io.FileOutputStream fo = new java.io.FileOutputStream(f);
+                    fo.write(data); fo.close();
+                    uri = androidx.core.content.FileProvider.getUriForFile(this, getPackageName() + ".files", f); where = "Downloads";
+                    android.media.MediaScannerConnection.scanFile(this, new String[]{f.getAbsolutePath()}, null, null);
+                }
+                runOnUiThread(() -> {
+                    android.widget.Toast.makeText(this, "Saved in " + where + ": " + name, android.widget.Toast.LENGTH_LONG).show();
+                    try {
+                        Intent i = new Intent(Intent.ACTION_VIEW);
+                        i.setDataAndType(uri, mime);
+                        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                    } catch (Throwable ignored) { }
+                });
+            } catch (Throwable t) {
+                runOnUiThread(() -> android.widget.Toast.makeText(this, "Could not save the ticket. Check your connection and try again.", android.widget.Toast.LENGTH_LONG).show());
+            }
+        }).start();
+    }
+
     private String base() { return server().isEmpty() ? LOCAL : server(); }
 
     private String server() {
@@ -345,6 +421,14 @@ public class MainActivity extends AppCompatActivity {
     public void onRequestPermissionsResult(int code, @NonNull String[] perms, @NonNull int[] results) {
         super.onRequestPermissionsResult(code, perms, results);
         boolean ok = results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED;
+        if (code == REQ_STORAGE) {
+            String u = pendingDlUrl, nm = pendingDlName; pendingDlUrl = null;
+            if (u != null) {
+                if (results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) saveDownload(u, nm, "application/pdf");
+                else android.widget.Toast.makeText(this, "Allow storage so your ticket can be saved to Downloads.", android.widget.Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
         if (code == REQ_MIC) {
             String l = pendingLang; pendingLang = null;
             if (ok && l != null) startListening(l); else { js("error", "not-allowed"); js("end", ""); }

@@ -217,3 +217,5 @@ sb.addEventListener("submit",function(e){var f=sb.querySelector("[name=from]").v
 if(f&&t&&f===t){e.preventDefault();msg.hidden=false;msg.textContent="You chose the same town twice. Please choose a different town to travel to.";return}
 if(!f||!t){e.preventDefault();msg.hidden=false;msg.textContent=!f?"Please choose the town you are leaving from.":"Please choose the town you are going to.";return}
 msg.hidden=true})})();
+/* v1.97 print and save: inside the phone app this opens the phone's print screen (print or Save as PDF) */
+function PTprint(){try{if(window.PT&&PT.print){PT.print();return false}}catch(e){}window.print();return false}
