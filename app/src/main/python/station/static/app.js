@@ -206,3 +206,14 @@ if(cd){var m=(cd.dataset.dep||"").match(/(\d+)-(\d+)-(\d+)[ T](\d+):(\d+)/);
 document.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".of-cp");if(!b)return;var c=b.dataset.c;function ok(){b.textContent="Copied";setTimeout(function(){b.textContent="Copy"},1600)}
  try{if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(c).then(ok,ok);return}}catch(x){}
  var i=document.createElement("input");i.value=c;document.body.appendChild(i);i.select();try{document.execCommand("copy")}catch(x){}i.remove();ok()});
+/* v1.97 easier booking: day chips and same-town check on the search card */
+(function(){var sb=document.querySelector("form.sbar");if(!sb)return;var di=sb.querySelector("input[name=date]");
+if(di&&!sb.querySelector(".dchips")){var box=document.createElement("div");box.className="dchips";
+function iso(n){var d=new Date();d.setDate(d.getDate()+n);var m=d.getMonth()+1,x=d.getDate();return d.getFullYear()+"-"+(m<10?"0":"")+m+"-"+(x<10?"0":"")+x}
+[["Today",0],["Tomorrow",1],["In 2 days",2]].forEach(function(a){var b=document.createElement("button");b.type="button";b.textContent=a[0];b.dataset.v=iso(a[1]);b.onclick=function(){di.value=b.dataset.v;sync()};box.appendChild(b)});
+di.parentNode.appendChild(box);function sync(){[].forEach.call(box.children,function(b){b.className=(di.value===b.dataset.v)?"on":""})}di.addEventListener("change",sync);sync()}
+var msg=document.createElement("div");msg.className="sb-err";msg.hidden=true;sb.insertBefore(msg,sb.querySelector("button.btn.big"));
+sb.addEventListener("submit",function(e){var f=sb.querySelector("[name=from]").value,t=sb.querySelector("[name=to]").value;
+if(f&&t&&f===t){e.preventDefault();msg.hidden=false;msg.textContent="You chose the same town twice. Please choose a different town to travel to.";return}
+if(!f||!t){e.preventDefault();msg.hidden=false;msg.textContent=!f?"Please choose the town you are leaving from.":"Please choose the town you are going to.";return}
+msg.hidden=true})})();

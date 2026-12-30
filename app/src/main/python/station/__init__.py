@@ -29,7 +29,7 @@ SLIDES = {"home": ["family"],
           "login": ["t_login", "bus_night", "station"],
           "promos": ["promo", "city", "ticket", "bus_green"]}
 AMEN = {'wifi': 'Wi-Fi', 'charge': 'Phone charging', 'ac': 'Air conditioning', 'toilet': 'Toilet', 'recline': 'Reclining seats', 'tv': 'TV and music'}
-VERSION = "1.96"
+VERSION = "1.97"
 PRODUCTION = os.environ.get("STATION_ENV", "").lower() == "production"
 _hits = {}; _hl = threading.Lock()
 def _limited(key, n, secs):
@@ -199,13 +199,25 @@ def create_app(path=None):
                 except Exception: pass
                 trips.append(x)
                 if len(trips) >= 60: break
+        alt_ = []
+        if request.args and not trips and o and d and via != "connect":
+            try:
+                seen_ = []
+                for r_ in q(sql, (datetime.now().strftime("%Y-%m-%d %H:%M"), "", "")):
+                    x = dict(r_)
+                    if C.find_leg(C.route_seq(x), o, d):
+                        dd_ = x["dep_at"][:10]
+                        if dd_ not in seen_ and dd_ != day: seen_.append(dd_)
+                    if len(seen_) >= 5: break
+                alt_ = [(s_, datetime.strptime(s_, "%Y-%m-%d").strftime("%a %d %b")) for s_ in seen_]
+            except Exception: alt_ = []
         conns = C.find_connections(o, d, day) if (o and d and via not in ("direct", "return") and (via == "connect" or not trips)) else []
         now_ = datetime.now().strftime("%Y-%m-%d %H:%M")
         st_ = q1("""SELECT COUNT(*) n, COALESCE(SUM(COALESCE(b.capacity,b.rows*b.cols)-(SELECT COUNT(*) FROM tickets k WHERE k.trip_id=t.id AND k.status IN ('held','valid','boarded'))),0) seats
                     FROM trips t JOIN buses b ON b.id=t.bus_id WHERE t.status='open' AND t.online=1 AND t.dep_at>=? AND substr(t.dep_at,1,10)=?""", (now_, date.today().isoformat()))
         nxt_ = q1("""SELECT t.dep_at, r.origin, r.dest FROM trips t JOIN routes r ON r.id=t.route_id WHERE t.status='open' AND t.online=1 AND t.dep_at>=? ORDER BY t.dep_at LIMIT 1""", (now_,))
         hr_ = datetime.now().hour; greet_ = "Good morning" if hr_ < 12 else ("Good afternoon" if hr_ < 17 else "Good evening")
-        return render_template("home.html", stat=st_, nxt=nxt_, greet=greet_, via=via, rdate=rdate, conns=conns, origins=origins, dests=dests, trips=trips, o=o, d=d, day=day, today=date.today().isoformat(), searched=bool(request.args))
+        return render_template("home.html", stat=st_, nxt=nxt_, greet=greet_, via=via, rdate=rdate, conns=conns, origins=origins, dests=dests, trips=trips, o=o, d=d, day=day, today=date.today().isoformat(), alt_days=alt_, searched=bool(request.args))
 
     @app.route("/trip/<int:tid>")
     def trip(tid):
