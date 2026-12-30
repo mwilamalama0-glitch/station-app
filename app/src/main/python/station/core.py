@@ -100,6 +100,7 @@ def pickup_choices(route_id, dep_at):
     out = []
     for r in rows:
         if r["name"].strip().lower() in skip: continue     # nobody joins at the bus's own start or end town
+        if rev and (r["note"] or "").startswith("Same fare as Intercity"): continue   # 6 Miles and 10 Miles: only for buses leaving Lusaka
         tm = ""
         if r["offset_min"] is not None and not rev:
             tm = (datetime.strptime(dep_at[:16], "%Y-%m-%d %H:%M") + timedelta(minutes=int(r["offset_min"]))).strftime("%H:%M")

@@ -29,7 +29,7 @@ SLIDES = {"home": ["family"],
           "login": ["t_login", "bus_night", "station"],
           "promos": ["promo", "city", "ticket", "bus_green"]}
 AMEN = {'wifi': 'Wi-Fi', 'charge': 'Phone charging', 'ac': 'Air conditioning', 'toilet': 'Toilet', 'recline': 'Reclining seats', 'tv': 'TV and music'}
-VERSION = "2.01"
+VERSION = "2.02"
 PRODUCTION = os.environ.get("STATION_ENV", "").lower() == "production"
 _hits = {}; _hl = threading.Lock()
 def _limited(key, n, secs):
@@ -59,6 +59,8 @@ def create_app(path=None):
         from . import seed_routes
         seed_routes.run(app.config["DB_PATH"])
         seed_routes.run_returns(app.config["DB_PATH"])
+        from . import seed_boarding
+        seed_boarding.run(app.config["DB_PATH"])
         from . import timetable
         timetable.ensure(app.config["DB_PATH"], force=True)
     except Exception:
