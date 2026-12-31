@@ -29,7 +29,7 @@ SLIDES = {"home": ["family"],
           "login": ["t_login", "bus_night", "station"],
           "promos": ["promo", "city", "ticket", "bus_green"]}
 AMEN = {'wifi': 'Wi-Fi', 'charge': 'Phone charging', 'ac': 'Air conditioning', 'toilet': 'Toilet', 'recline': 'Reclining seats', 'tv': 'TV and music'}
-VERSION = "2.03"
+VERSION = "2.04"
 PRODUCTION = os.environ.get("STATION_ENV", "").lower() == "production"
 _hits = {}; _hl = threading.Lock()
 def _limited(key, n, secs):
@@ -1329,11 +1329,24 @@ def create_app(path=None):
     @staff("cashier")
     def reports():
         f = request.args.get("from") or date.today().replace(day=1).isoformat(); t_ = request.args.get("to") or date.today().isoformat()
+        fr = request.args.get("route", type=int); fc = (request.args.get("channel") or "").strip(); fm = (request.args.get("method") or "").strip(); fu = (request.args.get("seller") or "").strip()
         base = "FROM tickets k JOIN bookings b ON b.id=k.booking_id JOIN trips t ON t.id=k.trip_id JOIN routes r ON r.id=t.route_id WHERE k.status IN ('valid','boarded') AND substr(b.created_at,1,10) BETWEEN ? AND ?"
-        by_day = q(f"SELECT substr(b.created_at,1,10) d, COUNT(*) n, SUM(k.fare) v, SUM(b.channel='online') online_n FROM tickets k JOIN bookings b ON b.id=k.booking_id WHERE k.status IN ('valid','boarded') AND substr(b.created_at,1,10) BETWEEN ? AND ? GROUP BY d ORDER BY d", (f, t_))
-        by_route = q(f"SELECT r.origin||' - '||r.dest x, COUNT(*) n, SUM(k.fare) v {base} GROUP BY x ORDER BY v DESC", (f, t_))
-        by_pay = q(f"SELECT b.channel||' / '||COALESCE(b.pay_method,'') x, COUNT(*) n, SUM(k.fare) v {base} GROUP BY x ORDER BY v DESC", (f, t_))
-        by_user = q(f"SELECT COALESCE(NULLIF(b.created_by,''),'online') x, COUNT(*) n, SUM(k.fare) v {base} GROUP BY x ORDER BY v DESC", (f, t_))
+        args = [f, t_]
+        if fr: base += " AND r.id=?"; args.append(fr)
+        if fc: base += " AND b.channel=?"; args.append(fc)
+        if fm: base += " AND COALESCE(b.pay_method,'')=?"; args.append(fm)
+        if fu: base += " AND COALESCE(NULLIF(b.created_by,''),'online')=?"; args.append(fu)
+        args = tuple(args)
+        clean = lambda rows: [r for r in rows if (r["x"] if "x" in r.keys() else r["d"]) and (r["n"] or 0) > 0]
+        by_day = clean(q(f"SELECT substr(b.created_at,1,10) d, COUNT(*) n, SUM(k.fare) v, SUM(b.channel='online') online_n {base} GROUP BY d ORDER BY d", args))
+        by_route = clean(q(f"SELECT r.origin||' - '||r.dest x, COUNT(*) n, SUM(k.fare) v {base} GROUP BY x ORDER BY v DESC", args))
+        by_pay = clean(q(f"SELECT TRIM(b.channel||' / '||COALESCE(b.pay_method,''),' /') x, COUNT(*) n, SUM(k.fare) v {base} GROUP BY x ORDER BY v DESC", args))
+        by_user = clean(q(f"SELECT COALESCE(NULLIF(b.created_by,''),'online') x, COUNT(*) n, SUM(k.fare) v {base} GROUP BY x ORDER BY v DESC", args))
+        opts = dict(routes=q("SELECT id, origin||' - '||dest x FROM routes ORDER BY origin, dest"),
+                    channels=[r[0] for r in q("SELECT DISTINCT channel FROM bookings WHERE COALESCE(channel,'')<>'' ORDER BY 1")],
+                    methods=[r[0] for r in q("SELECT DISTINCT pay_method FROM bookings WHERE COALESCE(pay_method,'')<>'' ORDER BY 1")],
+                    sellers=[r[0] for r in q("SELECT DISTINCT COALESCE(NULLIF(created_by,''),'online') FROM bookings ORDER BY 1")])
+        sel = dict(route=fr or "", channel=fc, method=fm, seller=fu)
         ref = q1("SELECT COALESCE(SUM(amount),0) a, COUNT(*) n FROM refunds WHERE substr(created_at,1,10) BETWEEN ? AND ?", (f, t_))
         par = q1("SELECT COALESCE(SUM(fee),0) a, COUNT(*) n FROM parcels WHERE COALESCE(service,'parcel')='parcel' AND substr(created_at,1,10) BETWEEN ? AND ?", (f, t_)); cou = q1("SELECT COALESCE(SUM(fee),0) a, COUNT(*) n FROM parcels WHERE service='courier' AND substr(created_at,1,10) BETWEEN ? AND ?", (f, t_))
         if request.args.get("csv"):
@@ -1341,7 +1354,7 @@ def create_app(path=None):
             for r in by_day: w.writerow([r["d"], r["n"], r["v"], r["online_n"]])
             return Response(o.getvalue(), mimetype="text/csv", headers={"Content-Disposition": "attachment; filename=station-sales.csv"})
         tot = sum(r["v"] or 0 for r in by_day)
-        return render_template("reports.html", f=f, t_=t_, by_day=by_day, by_route=by_route, by_pay=by_pay, by_user=by_user, ref=ref, par=par, cou=cou, tot=tot)
+        return render_template("reports.html", opts=opts, sel=sel, f=f, t_=t_, by_day=by_day, by_route=by_route, by_pay=by_pay, by_user=by_user, ref=ref, par=par, cou=cou, tot=tot)
 
     @app.route("/staff/sms")
     @staff()
